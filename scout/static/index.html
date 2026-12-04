@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dual Scout</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header><div class="brand"><button id="open-save" class="secondary">Open Save Game</button><div><h1>Dual Scout</h1><p id="source">Loading save…</p></div><input id="save-file" type="file" accept=".sav,.boss0102,.gz" hidden></div><nav><button class="secondary active">Player Search</button><button id="staff-mode" class="secondary">Staff Search</button><button id="open-team" class="secondary">Open Team</button><a id="export" href="/api/export.csv">Export CSV</a></nav></header>
+  <main>
+    <section class="filters">
+      <input id="q" placeholder="Player or club">
+      <select id="club"><option value="">All clubs</option></select>
+      <select id="nation"><option value="">All nationalities</option></select>
+      <select id="region" class="player-only" title="Matches either nationality, including dual nationals"><option value="">All nationality regions</option></select>
+      <select id="based_nation" class="player-only" title="Country of the player's club; free agents have no club location"><option value="">Based in any country</option></select>
+      <select id="based_region" class="player-only"><option value="">Based in any region</option></select>
+      <label class="player-only" title="Game eligibility, including qualifying second nationality; uses CM01/02 rules, not current political EU membership"><input id="eu_national" type="checkbox"> EU National</label>
+      <select id="division"><option value="">All divisions</option></select>
+      <input id="position" class="player-only" placeholder="Position (e.g. D C)">
+      <select id="job" class="staff-only" hidden title="Exact recorded club job; independent of employment and suitability"><option value="">All recorded jobs</option></select>
+      <select id="rate_role" class="staff-only" hidden title="Assess every result for this role, regardless of its recorded job"><option value="">Rate for current / best role</option></select>
+      <select id="contract_type" class="player-only"><option value="">All contract types</option></select>
+      <label class="player-only"><input id="free_agent" type="checkbox"> Free agents only</label>
+      <label class="player-only" id="regen-filter"><input id="regen" type="checkbox"> Regens Only</label>
+      <select id="contract_status" class="player-only"><option value="">Any contract expiry</option><option value="expired">Contract expired</option><option value="expiring">Expiring within 12 months</option></select>
+      <select id="transfer_status" class="player-only"><option value="">Any transfer status</option><option value="transfer">Listed for transfer (either)</option><option value="club">Transfer listed by club</option><option value="request">Transfer listed by request</option><option value="loan">Listed for loan</option><option value="unlisted">Not listed</option></select>
+      <select id="squad_status" class="player-only"><option value="">Any squad status</option></select>
+      <label class="player-only"><input id="exclude_arranged" type="checkbox"> No transfer arranged</label>
+      <label class="player-only"><input id="leaving_bosman" type="checkbox"> Leaving on Bosman</label>
+      <label class="staff-only" hidden title="No club employer and no national-team staff job"><input id="unemployed" type="checkbox"> Unemployed staff only</label>
+      <p id="staff-search-help" class="muted staff-only" hidden>For scout candidates: leave Recorded Job unrestricted, tick Unemployed staff only, choose Rate as Scout, then sort by Job Rating. National-team staff are employed.</p>
+      <label>CA ≥ <input id="ca_min" type="number" min="0" max="200"></label>
+      <label>CA ≤ <input id="ca_max" type="number" min="0" max="200"></label>
+      <label>PA ≥ <input id="pa_min" type="number" min="0" max="200"></label>
+      <label>PA ≤ <input id="pa_max" type="number" min="0" max="200"></label>
+      <label>Age ≥ <input id="age_min" type="number"></label><label>Age ≤ <input id="age_max" type="number"></label>
+      <label class="player-only">Rating ≥ <input id="scout_min" type="number" min="0" max="100"></label>
+      <label class="player-only">Rating ≤ <input id="scout_max" type="number" min="0" max="100"></label>
+      <label class="player-only">Club rep ≥ <input id="club_rep_min" type="number" min="0"></label><label class="player-only">Club rep ≤ <input id="club_rep_max" type="number" min="0"></label>
+      <label class="player-only">Contract ends ≤ <input id="contract_end_max" type="number"></label>
+      <label class="player-only">Value ≤ <input id="value_max" type="number"></label><label>Wage ≤ <input id="wage_max" type="number"></label>
+      <label class="player-only">Value ≥ <input id="value_min" type="number" min="0"></label><label class="player-only">Wage ≥ <input id="wage_min" type="number" min="0"></label>
+      <label>Home rep ≥ <input id="home_rep_min" type="number" min="0"></label><label>Home rep ≤ <input id="home_rep_max" type="number" min="0"></label>
+      <label>Current rep ≥ <input id="current_rep_min" type="number" min="0"></label><label>Current rep ≤ <input id="current_rep_max" type="number" min="0"></label>
+      <label>World rep ≥ <input id="world_rep_min" type="number" min="0"></label><label>World rep ≤ <input id="world_rep_max" type="number" min="0"></label>
+      <button id="search">Search</button><button id="reset" class="secondary">Reset</button>
+      <p id="advanced-search-note" class="muted player-only" hidden></p>
+      <details class="player-only"><summary>Release clauses and fees</summary><div class="attribute-grid">
+        <label>Non-promotion <select id="clause_non_promotion"><option value="">Any</option><option value="has">Has clause</option><option value="active">Active clause</option></select></label>
+        <label>Relegation <select id="clause_relegation"><option value="">Any</option><option value="has">Has clause</option><option value="active">Active clause</option></select></label>
+        <label>Non-playing <select id="clause_non_playing"><option value="">Any</option><option value="has">Has clause</option><option value="active">Active clause</option></select></label>
+        <label>Minimum fee <select id="clause_minimum_fee"><option value="">Any</option><option value="has">Has clause</option></select></label>
+        <label>Release fee ≥ <input id="release_fee_min" type="number" min="0"></label><label>Release fee ≤ <input id="release_fee_max" type="number" min="0"></label>
+      </div></details>
+      <details class="position-filter player-only" open>
+        <summary>Positions — select one or more; players must match every selected position</summary>
+        <div class="position-search-layout">
+          <div id="search-pitch"></div>
+          <div class="position-search-copy">
+            <strong id="position-selection">Any position</strong>
+            <p class="muted">Each selected pitch point adds all of its requirements. For example, D L requires both Defender and Left Side. Selecting D L and D C requires a player able to play both.</p>
+            <button id="clear-positions" type="button" class="secondary">Clear positions</button>
+          </div>
+        </div>
+      </details>
+      <details><summary id="attribute-summary">Playing attribute ranges</summary><div id="attributes" class="attribute-grid"></div></details>
+      <details><summary id="hidden-summary">Hidden attribute ranges</summary><div id="personality" class="attribute-grid"></div></details>
+    </section>
+    <div class="results-head"><span id="count"></span><span><button id="previous" class="secondary">Previous</button><button id="next" class="secondary">Next</button></span></div>
+    <div class="table-wrap"><table><thead><tr id="result-head">
+      <th data-sort="name">Player</th><th data-sort="club">Club</th><th data-sort="age">Age</th><th data-sort="position">Position</th>
+      <th data-sort="current_ability">CA</th><th data-sort="potential_ability">PA</th><th data-sort="scout_rating">Scout Rating</th><th data-sort="potential_scout_rating">Max Scout Rating</th><th data-sort="market_value">Value</th><th data-sort="wage">Wage</th>
+    </tr></thead><tbody id="players"></tbody></table></div>
+  </main>
+  <dialog id="detail"><button id="close" class="close">×</button><div id="detail-content"></div></dialog>
+  <dialog id="positions-dialog" class="positions-dialog"><button id="close-positions" class="close">×</button><div id="positions-content"></div></dialog>
+  <dialog id="team-dialog"><button id="close-team" class="close">×</button><div id="team-content"></div></dialog>
+  <script src="/app.js"></script>
+</body>
+</html>

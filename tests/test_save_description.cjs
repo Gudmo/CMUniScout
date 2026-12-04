@@ -1,0 +1,11 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync('dual_scout/static/app.js','utf8').split("$('search').onclick=")[0];
+const context={};vm.createContext(context);vm.runInContext(source,context);
+const base={source_file:'Wrexham.boss0102',source_format:'boss0102',player_count:20,staff_count:10};
+assert.match(context.sourceDescription({...base,game_date_unix_ms:1124755200000}),/In-game date: 23 Aug 2005/);
+assert.match(context.sourceDescription({...base,game_year:2001,game_day:194}),/In-game date: 14 Jul 2001/);
+assert.match(context.sourceDescription({...base,game_year:2004,game_day:59}),/In-game date: 29 Feb 2004/);
+assert.match(context.sourceDescription({...base,game_date_unix_ms:null}),/In-game date: Unavailable/);
+assert.match(context.sourceDescription({save_loaded:false}),/^No save loaded/);
+assert.doesNotMatch(context.sourceDescription({save_loaded:false}),/undefined/);
+console.log('Save description passed: Boss date, CM01/02 date, leap year, unknown date and empty startup.');

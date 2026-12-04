@@ -1,0 +1,26 @@
+CMUniScout 0.5.0 - 26 November 2026
+
+Changes since 0.4.1:
+- Starts without a save; use Open Save Game to select a file.
+- Displays the save's in-game date.
+- Excludes explicit retired staff, even if their old job remains recorded.
+- Checks both club and national-team employment for unemployed-staff searches.
+- Separates Recorded Job from assessment for a selected staff role.
+- Adds sortable attribute-based staff Job Ratings with visible weights.
+- Adds Boss Regens Only filtering and original-player references.
+- Corrects position labels that falsely assigned AM from Wing Back proficiency.
+- Fixes player/staff column sorting, direction indicators and stale responses.
+- Colours attributes by value; reverses Dirtiness, Injury Proneness and Interference.
+- Adds nationality/based regions, game EU eligibility and second nationality.
+- Adds contract expiry, transfer/loan listing, arranged-transfer and Bosman filters.
+- Adds squad status, release clauses/fees and additional numeric ranges.
+- Resolves division names using saved league names and a reference fallback table.
+- Reduces the search and Positions pitches to a maximum width of 640 pixels.
+
+Notes:
+- Staff ratings and positional penalties are documented CMUniScout estimates.
+- Boss EU eligibility uses the supplied CM01/02 game eligibility table.
+- Original CM01/02 regen detection is not yet supported.
+- Open the save again when upgrading to populate newly added cache fields.
+- This is the Python/browser application; standalone desktop/mobile packaging
+  is not part of this release.

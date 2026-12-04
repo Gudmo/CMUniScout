@@ -1,0 +1,236 @@
+import unittest
+
+from dual_scout.importers import _relative_high, _relative_low, _staff_attribute_value
+from dual_scout.model import ATTRIBUTE_NAMES, PERSONALITY_NAMES, POSITION_NAMES, STAFF_ATTRIBUTE_NAMES, short_position
+from dual_scout.nations import NATION_NAMES, nation_name
+from dual_scout.ratings import calculate_ratings
+from dual_scout.server import build_filter
+from dual_scout.server import ensure_regen_columns, refresh_position_labels, ScoutHandler
+import sqlite3
+import tempfile
+import gzip
+import json
+from pathlib import Path
+from dual_scout.database import initialise, insert_staff, insert_players, connect
+from dual_scout.importers import load_boss
+from dual_scout.staff_ratings import job_rating
+from dual_scout.server import refresh_staff_ratings
+
+
+class ModelTests(unittest.TestCase):
+    def test_boss_import_preserves_completed_retirement_not_just_planned_retirement(self):
+        people = {
+            "1": {"id": 1, "first": "Retired scout", "job": "scout", "retired": 12977, "retiring": True, "staff": {}},
+            "2": {"id": 2, "first": "Still working", "job": "coach", "retiring": True, "staff": {}},
+            "3": {"id": 3, "first": "Active", "job": "scout", "staff": {}},
+        }
+        bundle = {"format": "boss0102-save-bundle", "blocks": {'e:["people"]:0': [1, json.dumps(people)]}}
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "staff.boss0102"
+            with gzip.open(source, "wt", encoding="utf-8") as stream:
+                json.dump(bundle, stream)
+            _, _, staff = load_boss(source)
+        self.assertEqual([row["is_retired"] for row in staff], [1, 0, 0])
+
+    def test_staff_job_ratings_are_role_specific_and_attribute_based(self):
+        base = dict.fromkeys((*STAFF_ATTRIBUTE_NAMES, *PERSONALITY_NAMES), 10)
+        self.assertEqual(job_rating({**base, "job": "coach"})["job_rating"], 50)
+        physio = {**base, "job": "physio", "physiotherapy": 20, "current_ability": 32}
+        self.assertEqual(job_rating(physio)["job_rating"], 100)
+        self.assertEqual(job_rating({**physio, "current_ability": 200}), job_rating(physio))
+        self.assertEqual(job_rating({"job": "physio", "physiotherapy": None})["job_rating"], None)
+        self.assertEqual(job_rating({**base, "job": "retired_player"})["job_rating"], None)
+        best = job_rating({**physio, "job": "unemployed"})
+        self.assertEqual(best, {"job_rating": 100, "job_rating_role": "physio"})
+        self.assertEqual(job_rating({**base, "job": "player_coach"}), job_rating({**base, "job": "coach"}))
+
+    def test_job_rating_sort_and_cache_refresh(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "ratings.sqlite"
+            with connect(database) as db:
+                initialise(db)
+                insert_staff(db, [{"name": "Weak", "job": "physio", "physiotherapy": 5}, {"name": "Strong", "job": "physio", "physiotherapy": 20}])
+                db.execute("ALTER TABLE staff DROP COLUMN job_rating")
+                db.execute("ALTER TABLE staff DROP COLUMN job_rating_role")
+            refresh_staff_ratings(database)
+            refresh_staff_ratings(database)
+            handler = object.__new__(ScoutHandler)
+            handler.database_path = database
+            result = []
+            handler.send_json = result.append
+            handler.staff({"sort": ["job_rating"], "dir": ["desc"]})
+            self.assertEqual([r["name"] for r in result[-1]["staff"]], ["Strong", "Weak"])
+            self.assertEqual(result[-1]["staff"][0]["job_rating"], 100)
+
+    def test_search_sorting_uses_selected_header_direction_and_stable_ties(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "sort.sqlite"
+            with connect(database) as db:
+                initialise(db)
+                rows = [
+                    {"name": "alpha", "club": "Zulu", "nation": "England", "job": "scout", "age": 40, "current_ability": 90, "potential_ability": 170, "scout_rating": 60, "potential_scout_rating": 80, "wage": 900, "market_value": 2000},
+                    {"name": "Beta", "club": "alpha", "nation": "Brazil", "job": "coach", "age": 25, "current_ability": 150, "potential_ability": 160, "scout_rating": 90, "potential_scout_rating": 95, "wage": 500, "market_value": 5000},
+                    {"name": "Unknown", "age": None, "current_ability": None},
+                ]
+                insert_players(db, rows)
+                insert_staff(db, rows)
+            handler = object.__new__(ScoutHandler)
+            handler.database_path = database
+            results = []
+            handler.send_json = results.append
+            for method, collection in ((handler.players, "players"), (handler.staff, "staff")):
+                for field, ascending in (("name", "alpha"), ("club", "Beta"), ("age", "Beta"), ("current_ability", "alpha"), ("potential_ability", "Beta")):
+                    with self.subTest(collection=collection, field=field):
+                        method({"sort": [field], "dir": ["asc"]})
+                        self.assertEqual(results[-1][collection][0]["name"], ascending)
+                        method({"sort": [field], "dir": ["desc"]})
+                        if field != "name":
+                            self.assertEqual(results[-1][collection][-1]["name"], "Unknown")
+                method({"sort": ['name; DROP TABLE staff'], "dir": ["desc"]})
+                self.assertEqual(results[-1]["total"], 3)
+            for field in ("scout_rating", "potential_scout_rating", "market_value"):
+                handler.players({"sort": [field], "dir": ["desc"]})
+                self.assertEqual(results[-1]["players"][0]["name"], "Beta")
+
+    def test_wing_back_proficiency_does_not_add_attacking_midfielder(self):
+        positions = dict.fromkeys(POSITION_NAMES, 1)
+        positions.update(defender=20, midfielder=20, right_side=20, wing_back=20, sweeper=10)
+        self.assertEqual(short_position(positions), "D/M R")
+        positions["attacking_midfielder"] = 14
+        self.assertEqual(short_position(positions), "D/M R")
+        positions["attacking_midfielder"] = 15
+        self.assertEqual(short_position(positions), "D/AM R")
+
+    def test_standalone_wing_back_keeps_meaningful_label(self):
+        self.assertEqual(short_position({"wing_back": 20, "right_side": 20}), "WB R")
+
+    def test_position_cache_refresh_updates_old_labels_and_preserves_proficiency(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "test.sqlite"
+            with connect(database) as db:
+                initialise(db)
+                row = {"name": "Eduardo", "position": "D/M/AM R"}
+                row.update({f"pos_{key}": 1 for key in POSITION_NAMES})
+                row.update(pos_defender=20, pos_midfielder=20, pos_wing_back=20, pos_right_side=20)
+                insert_players(db, [row])
+            refresh_position_labels(database)
+            refresh_position_labels(database)
+            with connect(database) as db:
+                result = db.execute("SELECT position,pos_wing_back,pos_attacking_midfielder FROM players").fetchone()
+                self.assertEqual(tuple(result), ("D/M R", 20, 1))
+
+    def test_boss_regen_uses_explicit_flag_and_resolves_original_name(self):
+        people = {
+            "1": {"id": 1, "first": "Original", "second": "Player"},
+            "2": {"id": 2, "first": "Regen", "regen": True, "from": 1, "player": {}},
+            "3": {"id": 3, "first": "Generated", "generated": True, "regenBits": 16, "player": {}},
+            "4": {"id": 4, "first": "Unresolved", "regen": True, "from": 999, "player": {}},
+        }
+        bundle = {"format": "boss0102-save-bundle", "blocks": {'e:["people"]:0': [1, json.dumps(people)]}}
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "test.boss0102"
+            with gzip.open(source, "wt", encoding="utf-8") as stream:
+                json.dump(bundle, stream)
+            _, rows, _ = load_boss(source)
+        records = {row["source_id"]: row for row in rows}
+        self.assertEqual(records[2]["is_regen"], 1)
+        self.assertEqual(records[2]["regen_source_name"], "Original Player")
+        self.assertEqual(records[3]["is_regen"], 0)
+        self.assertIsNone(records[4]["regen_source_name"])
+
+    def test_staff_search_excludes_retired_jobs_but_keeps_active_former_players(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / 'test.sqlite'
+            with connect(database) as db:
+                initialise(db)
+                insert_staff(db, [
+                    {"name": "Retired", "job": "retired_player", "current_ability": 200},
+                    {"name": "Jacopo Asara", "job": "scout", "current_ability": 196, "is_retired": 1},
+                    {"name": "Tommy Nielsen", "job": "scout", "current_ability": 16, "is_retired": 1},
+                    {"name": "Kai Quatmann", "job": "scout", "current_ability": 12, "is_retired": 1},
+                    {"name": "Coach", "job": "coach", "current_ability": 150},
+                    {"name": "Unemployed", "job": "unemployed", "current_ability": 140},
+                ])
+            handler = object.__new__(ScoutHandler)
+            handler.database_path = database
+            results = []
+            handler.send_json = results.append
+            handler.staff({})
+            self.assertEqual(results[-1]["total"], 2)
+            self.assertEqual({x["name"] for x in results[-1]["staff"]}, {"Coach", "Unemployed"})
+            handler.staff({"job": ["retired_player"]})
+            self.assertEqual(results[-1]["total"], 0)
+            handler.staff({"unemployed": ["1"]})
+            self.assertNotIn("Retired", {x["name"] for x in results[-1]["staff"]})
+
+    def test_regen_filter_excludes_original_and_unknown_status(self):
+        with sqlite3.connect(":memory:") as db:
+            initialise(db)
+            insert_players(db, [{"name": "Regen", "is_regen": 1}, {"name": "Original", "is_regen": 0}, {"name": "Unknown"}])
+            where, values = build_filter({"regen": ["1"]})
+            self.assertEqual(db.execute(f"SELECT name FROM players{where}", values).fetchall(), [("Regen",)])
+
+    def test_old_cache_regen_migration_preserves_unknown_status_and_existing_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "old.sqlite"
+            with connect(database) as db:
+                db.execute("CREATE TABLE players(id INTEGER PRIMARY KEY, name TEXT)")
+                db.execute("INSERT INTO players(name) VALUES ('Original cache record')")
+            ensure_regen_columns(database)
+            with connect(database) as db:
+                self.assertIsNone(db.execute("SELECT is_regen FROM players").fetchone()[0])
+                db.execute("UPDATE players SET is_regen=1, regen_source_name='Donor'")
+            ensure_regen_columns(database)
+            with connect(database) as db:
+                self.assertEqual(tuple(db.execute("SELECT is_regen,regen_source_name FROM players").fetchone()), (1, "Donor"))
+
+    def test_binary_field_counts_match_cm_scout_v2(self):
+        self.assertEqual(len(ATTRIBUTE_NAMES), 42)
+        self.assertEqual(len(POSITION_NAMES), 12)
+        self.assertEqual(len(PERSONALITY_NAMES), 8)
+        self.assertEqual(len(STAFF_ATTRIBUTE_NAMES), 21)
+
+    def test_position_rendering(self):
+        values = {name: 0 for name in POSITION_NAMES}
+        values.update(defender=20, defensive_midfielder=20, left_side=20, central=20)
+        self.assertEqual(short_position(values), "D/DM LC")
+
+    def test_relative_conversions_are_clamped(self):
+        for value in (-128, -50, 0, 20, 127):
+            self.assertTrue(1 <= _relative_high(value, 200) <= 20)
+            self.assertTrue(1 <= _relative_low(value, 200) <= 20)
+
+    def test_role_ratings(self):
+        row = {name: 10 for name in (*ATTRIBUTE_NAMES, *PERSONALITY_NAMES)}
+        row["current_ability"] = 100
+        positions = {name: 0 for name in POSITION_NAMES}
+        positions["defender"] = positions["central"] = 20
+        ratings = calculate_ratings(row, positions)
+        self.assertEqual(ratings["scout_role"], "d")
+        self.assertTrue(0 <= ratings["scout_d"] <= 100)
+
+    def test_repeated_position_filters_use_all_selected_requirements(self):
+        where, values = build_filter({"pos": ["defender", "left_side", "central"]})
+        self.assertIn('"pos_defender" >= 15 AND "pos_left_side" >= 15', where)
+        self.assertIn('AND "pos_central" >= 15', where)
+        self.assertEqual(values, [])
+
+    def test_duplicate_position_requirements_are_collapsed(self):
+        where, _ = build_filter({"pos": ["defender", "defender"]})
+        self.assertEqual(where.count('"pos_defender"'), 1)
+
+    def test_staff_intrinsic_formula_matches_game_examples(self):
+        self.assertEqual(_staff_attribute_value(182, 125), 20)
+        self.assertEqual(_staff_attribute_value(148, -24), 12)
+        self.assertEqual(_staff_attribute_value(148, 16), 18)
+        self.assertEqual(_staff_attribute_value(148, -47), 10)
+
+    def test_cm_nation_table_mapping(self):
+        self.assertEqual(len(NATION_NAMES), 213)
+        self.assertEqual(nation_name(61), "England")
+        self.assertEqual(nation_name(139), "Norway")
+        self.assertEqual(nation_name(207), "Wales")
+
+
+if __name__ == "__main__":
+    unittest.main()

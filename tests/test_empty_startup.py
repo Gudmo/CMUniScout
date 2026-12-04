@@ -1,0 +1,59 @@
+import gzip
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+from http.server import ThreadingHTTPServer
+from urllib.request import Request, urlopen
+import unittest
+from unittest.mock import patch
+
+from dual_scout.server import ScoutHandler, create_empty_database, serve
+
+
+class EmptyStartupTests(unittest.TestCase):
+    def test_empty_launch_can_open_save_through_existing_picker_upload(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = root / "empty.sqlite"
+            create_empty_database(database)
+            handler = type("EmptyHandler", (ScoutHandler,), {"database_path": database, "static_dir": Path("dual_scout/static"), "cache_directory": root})
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = f"http://127.0.0.1:{server.server_port}"
+            def get(path):
+                with urlopen(base + path) as response:
+                    return json.load(response)
+            try:
+                self.assertFalse(get("/api/meta")["metadata"]["save_loaded"])
+                self.assertEqual(get("/api/players")["total"], 0)
+                self.assertEqual(get("/api/staff")["total"], 0)
+                people = {"1": {"id": 1, "first": "New", "second": "Save", "player": {}, "job": "player"}}
+                bundle = {"format": "boss0102-save-bundle", "blocks": {'e:["people"]:0': [1, json.dumps(people)]}}
+                payload = gzip.compress(json.dumps(bundle).encode())
+                request = Request(base + "/api/open-save", data=payload, headers={"X-Filename": "selected.boss0102"}, method="POST")
+                with urlopen(request) as response:
+                    self.assertTrue(json.load(response)["ok"])
+                self.assertEqual(get("/api/meta")["metadata"]["source_file"], "selected.boss0102")
+                self.assertEqual(get("/api/players")["players"][0]["name"], "New Save")
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join()
+
+    def test_no_database_creates_empty_session_and_does_not_load_previous_cache(self):
+        seen = []
+        def inspect(database, host, port, open_browser, cache_directory=None):
+            seen.append(database)
+            self.assertTrue(database.exists())
+            self.assertEqual(cache_directory, Path.cwd())
+        with TemporaryDirectory() as directory:
+            with patch("dual_scout.server.Path.cwd", return_value=Path(directory)), patch("dual_scout.server._serve", side_effect=inspect):
+                serve(None, "127.0.0.1", 0)
+        self.assertEqual(len(seen), 1)
+        self.assertFalse(seen[0].exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
