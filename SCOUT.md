@@ -41,11 +41,11 @@ player and staff caches; existing names are preserved. Reopening a save imports
 its current/custom league names. Unknown IDs are labelled explicitly.
 
 ```bash
-python3 -m scout import "Wrexham 2002.boss0102" \
-  --output scout_boss.sqlite
+python3 -m cmuniscout import "Wrexham 2002.boss0102" \
+  --output cmuniscout_boss.sqlite
 
-python3 -m scout import "Wrexham 2001-07-14.sav" \
-  --output scout_cm0102.sqlite
+python3 -m cmuniscout import "Wrexham 2001-07-14.sav" \
+  --output cmuniscout_cm0102.sqlite
 ```
 
 ## Run the local interface
@@ -53,7 +53,7 @@ python3 -m scout import "Wrexham 2001-07-14.sav" \
 Start without loading any save (the default):
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Local\ChatGPT Workfolders\Boss0102\Start-DualCMUniScout.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Start-CMUniScout.ps1"
 ```
 
 Click **Open Save Game** in the browser to select a `.sav`, `.boss0102`, or `.gz`
@@ -62,11 +62,11 @@ empty. An explicit `-SavePath` imports that save, or `-CachePath` opens a specif
 existing cache. Relative paths are resolved from the launcher's project folder.
 The browser opens after the local server binds its port.
 
-The equivalent command is `python -m scout serve` (no database argument).
+The equivalent command is `python -m cmuniscout serve` (no database argument).
 To explicitly open an existing cache:
 
 ```bash
-python3 -m scout serve scout_boss.sqlite
+python3 -m cmuniscout serve cmuniscout_boss.sqlite
 ```
 
 Open `http://127.0.0.1:8765`. Use `Ctrl+C` to stop it. The service binds only
@@ -83,7 +83,7 @@ Current features:
 - attribute minimum filters, sorting, and pagination
 - player detail view and CSV export
 - all eight CM 01/02 personality traits
-- exact CM CMUniScout 2.00 ratings for GK, D, DM, M, AM, W, and A
+- exact CM Scout 2.00 ratings for GK, D, DM, M, AM, W, and A
 - clickable position overview with rating-weight highlights
 - Staff Search across all 21 non-player attributes
 - Team view containing both squad and staff
@@ -97,8 +97,8 @@ Current features:
   and search
 - current, natural-position potential, and PA-projected maximum ratings in the
   Positions overlay; the first player overlay continues to show current raw
-  CM CMUniScout role ratings
-- sortable Max CMUniScout Rating column in the main player results, using the
+  CM Scout role ratings
+- sortable Max Scout Rating column in the main player results, using the
   PA-projected maximum for the player's eligible role set
 - staff-specific search with job selection, unemployed-only filtering, and
   separate player/staff controls
@@ -142,7 +142,7 @@ Administrative jobs use the relevant business, resources and management fields.
 Unsupported jobs or missing required attributes show an unavailable score.
 CA and reputation are not added separately. These scores do not claim to reproduce
 in-game stars or hidden medical effectiveness; Physiotherapy 20 scores 100% even
-for a low-CA physio. Weights are defined in `scout/staff_ratings.py` and shown
+for a low-CA physio. Weights are defined in `cmuniscout/staff_ratings.py` and shown
 as percentages in the staff profile.
 
 Staff employment and job roles are separate. **Unemployed staff only** requires
@@ -153,13 +153,13 @@ role. Restart and reopen the save after upgrading to import these employment
 fields; older caches cannot reconstruct national employment from club job alone.
 
 **Recorded Job** filters the saved club role exactly; "unemployed" is removed
-from this menu because employment has its own checkbox. **Rate as CMUniScout** in the
+from this menu because employment has its own checkbox. **Rate as Scout** in the
 separate role-assessment menu rates all matching staff for scouting without
-claiming that CMUniScout is their saved or preferred job. To find available scout
+claiming that Scout is their saved or preferred job. To find available scout
 candidates, leave Recorded Job unrestricted, tick Unemployed staff only, and
-select Rate as CMUniScout. The menu automatically sorts by that role's Job Rating.
+select Rate as Scout. The menu automatically sorts by that role's Job Rating.
 The profile and its attribute breakdown use the same selected role. To restrict
-the search to people whose saved role already is CMUniScout, select CMUniScout under
+the search to people whose saved role already is Scout, select Scout under
 Recorded Job as well. No separate preferred-job field was established in the
 supplied Boss records. National managers with an unemployed club job are rated
 as managers by default, rather than assigned an inferred preference.
@@ -180,11 +180,11 @@ CM4/03-04 Sale Value does not exist as a separate stored field in either the
 CM 01/02 or Boss source format. CMUniScout leaves it unavailable instead of
 misrepresenting Market Value as Sale Value.
 
-The Boss attribute and position arrays map exactly to the CM CMUniScout 2.00 field
+The Boss attribute and position arrays map exactly to the CM Scout 2.00 field
 ordering: 42 attribute bytes and 12 position bytes. Original CM 01/02 relative
 attributes are converted using the formulas in the v2 source.
 
-The raw scout percentages remain exact CM CMUniScout 2.00 formulas. That source
+The raw scout percentages remain exact CM Scout 2.00 formulas. That source
 uses position values only as eligibility gates (15 or higher); it does not
 apply a familiarity penalty to the displayed role percentage. The Positions
 overlay therefore shows both the exact raw percentage and a clearly labelled
@@ -202,7 +202,7 @@ It does not claim to reproduce an undocumented match-engine formula.
 Potential Position Rating removes only the positional-familiarity penalty and
 therefore answers how the player rates at proficiency 20 in the selected
 position using his current attributes. Max at PA projects CA-dependent player
-intrinsics at Potential Ability, recalculates the exact CM CMUniScout role formula,
+intrinsics at Potential Ability, recalculates the exact CM Scout role formula,
 and leaves direct and personality attributes unchanged.
 
 Staff attributes are not all stored the same way. Adaptability, Determination,
@@ -215,7 +215,7 @@ half values.
 
 ## Design boundary
 
-The CM CMUniScout 3.10 source targets CM4/CM 03/04 and its save parser cannot read
+The CM Scout 3.10 source targets CM4/CM 03/04 and its save parser cannot read
 CM 01/02. Its richer search and player-detail workflow informs this UI, while
-the CM CMUniScout 2.00 structures define the CM 01/02 binary provider. Boss has a
+the CM Scout 2.00 structures define the CM 01/02 binary provider. Boss has a
 separate JSON provider. Both feed the same normalized schema.

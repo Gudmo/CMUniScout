@@ -5,22 +5,22 @@ import hashlib
 from pathlib import Path
 import zipfile
 
-from dual_scout import __version__
+from cmuniscout import __version__
 
 
 def main():
     root = Path(__file__).resolve().parent
-    name = f"DualScout-v{__version__}"
+    name = f"CMUniScout-v{__version__}"
     target = root / f"{name}.zip"
     if target.exists():
         raise FileExistsError(f"Refusing to overwrite existing release: {target}")
     files = [root / filename for filename in (
-        "START-HERE.txt", "RELEASE-NOTES.txt", "Start-DualScout.ps1",
-        "DUAL_SCOUT.md", "DUAL_SCOUT_ARCHITECTURE.md", "BOSS_ATTRIBUTE_MAPPING.md",
+        "README.md", "LICENSE", "RELEASE-NOTES.txt", "Start-CMUniScout.ps1",
+        "SCOUT.md", "SCOUT_ARCHITECTURE.md", "BOSS_ATTRIBUTE_MAPPING.md",
         "THIRD_PARTY_NOTICES.md", "extract_boss0102.py", "unpack_cm0102_sav.py",
-        "package_dual_scout.py",
+        "package_cmuniscout.py",
     )]
-    for directory, extensions in (("dual_scout", {".py", ".html", ".css", ".js"}), ("tests", {".py", ".cjs"})):
+    for directory, extensions in (("cmuniscout", {".py", ".html", ".css", ".js"}), ("tests", {".py", ".cjs"})):
         files.extend(path for path in sorted((root / directory).rglob("*"))
                      if path.is_file() and path.suffix in extensions and "__pycache__" not in path.parts)
     missing = [str(path) for path in files if not path.is_file()]

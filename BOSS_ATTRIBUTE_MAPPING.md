@@ -2,11 +2,11 @@
 
 Boss player `positions.$b` values decode to 12 bytes and `attributes.$b`
 values decode to 42 bytes. These lengths exactly match the position and
-attribute sequences in CM CMUniScout 2.00's `TPlayer` record.
+attribute sequences in CM Scout 2.00's `TPlayer` record.
 
 The ordering was independently validated against Boss's named `intrinsic`
 fields across the save. For every named intrinsic tested, the strongest
-correlation among all 42 decoded byte positions occurred at the CM CMUniScout 2.00
+correlation among all 42 decoded byte positions occurred at the CM Scout 2.00
 field's expected index.
 
 | Boss intrinsic | CM field/index | Correlation | Best matching byte |

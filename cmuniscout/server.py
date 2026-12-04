@@ -3,9 +3,15 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
+import shutil
 import sqlite3
+import subprocess
+import sys
 import tempfile
+import threading
+import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -282,8 +288,8 @@ class ScoutHandler(BaseHTTPRequestHandler):
                 raise ValueError("Select a .sav, .boss0102, or .gz save file")
             safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(filename).stem).strip("._") or "save"
             parent = self.cache_directory or self.database_path.resolve().parent
-            target = parent / f"dual_scout_{safe_stem}.sqlite"
-            with tempfile.TemporaryDirectory(prefix=".dual-scout-open-", dir=parent) as temporary:
+            target = parent / f"cmuniscout_{safe_stem}.sqlite"
+            with tempfile.TemporaryDirectory(prefix=".cmuniscout-open-", dir=parent) as temporary:
                 source = Path(temporary) / filename
                 remaining = length
                 with source.open("wb") as stream:
@@ -323,7 +329,7 @@ class ScoutHandler(BaseHTTPRequestHandler):
             writer = csv.writer(output)
             writer.writerow([item[0] for item in rows.description])
             writer.writerows(rows)
-        self.send_bytes(output.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8", extra={"Content-Disposition": "attachment; filename=dual-scout.csv"})
+        self.send_bytes(output.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8", extra={"Content-Disposition": "attachment; filename=cmuniscout.csv"})
 
     def staff(self, params):
         clauses, values = [ACTIVE_STAFF_SQL], []
@@ -371,31 +377,156 @@ def create_empty_database(database: Path) -> None:
         finish(db)
 
 
-def serve(database: Path | None, host: str, port: int, open_browser: bool = False) -> None:
+def _static_dir() -> Path:
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        bundled = Path(meipass) / "cmuniscout" / "static"
+        if bundled.is_dir():
+            return bundled
+    return Path(__file__).with_name("static")
+
+
+def _default_cache_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        try:
+            probe = exe_dir / ".cmuniscout-write-test"
+            probe.write_bytes(b"")
+            probe.unlink()
+            return exe_dir
+        except OSError:
+            fallback = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CMUniScout"
+            fallback.mkdir(parents=True, exist_ok=True)
+            return fallback
+    return Path.cwd()
+
+
+def _find_app_browser() -> str | None:
+    candidates = [
+        shutil.which("msedge"),
+        shutil.which("chrome"),
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
+    ]
+    for path in candidates:
+        if path and Path(path).is_file():
+            return path
+    return None
+
+
+def _private_flag(browser: str) -> str:
+    return "--inprivate" if Path(browser).stem.lower() == "msedge" else "--incognito"
+
+
+def _open_private_browser(url: str) -> None:
+    browser = _find_app_browser()
+    if not browser:
+        import webbrowser
+        webbrowser.open(url)
+        return
+    subprocess.Popen(
+        [
+            browser,
+            _private_flag(browser),
+            "--disable-extensions",
+            "--no-first-run",
+            "--no-default-browser-check",
+            url,
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def _wait_until_ready(url: str, timeout: float = 5.0) -> None:
+    from urllib.request import urlopen
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            with urlopen(f"{url}/api/meta", timeout=0.5) as response:
+                if response.status == 200:
+                    return
+        except OSError:
+            time.sleep(0.05)
+
+
+def _launch_app_window(url: str, server: ThreadingHTTPServer) -> tuple[subprocess.Popen | None, Path | None]:
+    browser = _find_app_browser()
+    if not browser:
+        import webbrowser
+        webbrowser.open(url)
+        return None, None
+    profile_dir = Path(tempfile.mkdtemp(prefix="cmuniscout-ui-"))
+    started = time.monotonic()
+    proc = subprocess.Popen(
+        [
+            browser,
+            "--new-window",
+            _private_flag(browser),
+            "--disable-extensions",
+            f"--app={url}",
+            f"--user-data-dir={profile_dir}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--window-size=1360,860",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    def _watch() -> None:
+        proc.wait()
+        if time.monotonic() - started >= 2.0:
+            server.shutdown()
+    threading.Thread(target=_watch, daemon=True).start()
+    return proc, profile_dir
+
+
+def serve(database: Path | None, host: str, port: int, open_browser: bool = False, app_window: bool = False) -> None:
+    extra = {"app_window": True} if app_window else {}
     if database is None:
-        with tempfile.TemporaryDirectory(prefix=".dual-scout-empty-", dir=Path.cwd()) as temporary:
+        cache_dir = _default_cache_dir()
+        with tempfile.TemporaryDirectory(prefix=".cmuniscout-empty-", dir=cache_dir) as temporary:
             empty = Path(temporary) / "empty.sqlite"
             create_empty_database(empty)
-            _serve(empty, host, port, open_browser, cache_directory=Path.cwd())
+            _serve(empty, host, port, open_browser, cache_directory=cache_dir, **extra)
     else:
-        _serve(database, host, port, open_browser)
+        _serve(database, host, port, open_browser, **extra)
 
 
-def _serve(database: Path, host: str, port: int, open_browser: bool, cache_directory: Path | None = None) -> None:
+def _serve(database: Path, host: str, port: int, open_browser: bool, cache_directory: Path | None = None, app_window: bool = False) -> None:
     ensure_regen_columns(database)
     refresh_position_labels(database)
     refresh_staff_ratings(database)
     refresh_division_names(database)
-    static_dir = Path(__file__).with_name("static")
+    static_dir = _static_dir()
     handler = type("ConfiguredScoutHandler", (ScoutHandler,), {"database_path": database.resolve(), "static_dir": static_dir, "cache_directory": cache_directory})
-    server = ThreadingHTTPServer((host, port), handler)
-    print(f"Dual Scout: http://{host}:{server.server_port}")
-    if open_browser:
-        import webbrowser
-        webbrowser.open(f"http://{host}:{server.server_port}")
     try:
-        server.serve_forever()
+        server = ThreadingHTTPServer((host, port), handler)
+    except OSError:
+        if app_window and port != 0:
+            server = ThreadingHTTPServer((host, 0), handler)
+        else:
+            raise
+    url = f"http://{host}:{server.server_port}"
+    if sys.stdout is not None:
+        print(f"CMUniScout: {url}", flush=True)
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread.start()
+    _wait_until_ready(url)
+    profile_dir: Path | None = None
+    if app_window:
+        _, profile_dir = _launch_app_window(url, server)
+    elif open_browser:
+        _open_private_browser(url)
+    try:
+        while server_thread.is_alive():
+            server_thread.join(timeout=0.5)
     except KeyboardInterrupt:
-        pass
+        server.shutdown()
     finally:
         server.server_close()
+        if profile_dir is not None:
+            shutil.rmtree(profile_dir, ignore_errors=True)

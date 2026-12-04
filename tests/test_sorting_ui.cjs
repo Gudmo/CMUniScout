@@ -1,6 +1,6 @@
 // Run with node tests/test_sorting_ui.cjs; no external browser dependencies.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=fs.readFileSync('dual_scout/static/app.js','utf8').split("$('search').onclick=")[0];
+const source=fs.readFileSync('cmuniscout/static/app.js','utf8').split("$('search').onclick=")[0];
 const elements=new Map(),requests=[];
 let headers=[];
 function element(id){

@@ -2,12 +2,12 @@
 
 ## Historical source roles
 
-CM CMUniScout 2.00 supplies the correct CM 01/02 record definitions, SI container
+CM Scout 2.00 supplies the correct CM 01/02 record definitions, SI container
 reader, relative-attribute conversions, position naming, and original scout
 rating concepts. Its parser is structurally compatible with the supplied CM
 01/02 reference save.
 
-CM CMUniScout 3.10 is not a newer parser for the same format. It is a separate CM4
+CM Scout 3.10 is not a newer parser for the same format. It is a separate CM4
 and CM 03/04 application. Its useful contribution is the richer product model:
 
 - broad attribute filtering and sortable results
@@ -60,29 +60,29 @@ the v2 high/low relative-attribute formulas during import.
 - player details and CSV export
 - player and staff search providers
 - team squad/staff view
-- seven exact CM CMUniScout 2.00 position ratings with interactive weight display
+- seven exact CM Scout 2.00 position ratings with interactive weight display
 - personality, contract, reputation, division, nationality, and free-agent data
 - localhost-only standard-library web service
 - horizontal clickable position pitch in player search, with conjunctive
   matching across every selected pitch position
-- player Positions overlay with proficiency colours, exact raw CM CMUniScout
+- player Positions overlay with proficiency colours, exact raw CM Scout
   ratings, and separately labelled transition-based position estimates
 - visible and game-hidden player attributes separated in detail and search
 - staff intrinsic conversion shared by Boss and original CM providers
 - embedded canonical CM nation table used by the Boss provider
 - potential-position and PA-projected role ratings
-- sortable PA-projected Max CMUniScout Rating in the main player list
+- sortable PA-projected Max Scout Rating in the main player list
 - browser save upload routed through the same format detector and import layer
 
 ## Next increments
 
 1. Saved filter profiles and multi-player comparison.
 2. Configurable role weightings and an optional user-selectable position
-   adjustment model; the exact CM CMUniScout v2 formula remains the baseline.
+   adjustment model; the exact CM Scout v2 formula remains the baseline.
 3. Native CM 01/02 shortlist read/write; a separate Boss shortlist export only
    if Boss exposes a stable import format.
 4. Contract status, transfer status, release clauses, and expiry filters.
 5. Packaged Windows executable after dependency and code-signing decisions.
 
-CM CMUniScout 3.10's CM4/03-04 provider is intentionally not enabled in v0.1. It can
+CM Scout 3.10's CM4/03-04 provider is intentionally not enabled in v0.1. It can
 be added as a third provider without altering the search layer.

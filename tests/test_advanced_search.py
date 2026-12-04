@@ -6,10 +6,10 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from dual_scout.database import initialise, insert_players
-from dual_scout.importers import load_boss
-from dual_scout.search_data import cm_date, contract_fields, NATION_REGIONS, EU_ELIGIBLE
-from dual_scout.server import build_filter
+from cmuniscout.database import initialise, insert_players
+from cmuniscout.importers import load_boss
+from cmuniscout.search_data import cm_date, contract_fields, NATION_REGIONS, EU_ELIGIBLE
+from cmuniscout.server import build_filter
 
 
 class AdvancedSearchTests(unittest.TestCase):

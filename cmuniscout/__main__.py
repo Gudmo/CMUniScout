@@ -9,7 +9,7 @@ from .server import serve
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="dual-scout")
+    parser = argparse.ArgumentParser(prog="cmuniscout")
     commands = parser.add_subparsers(dest="command", required=True)
     importer = commands.add_parser("import", help="Import a CM or Boss save")
     importer.add_argument("save", type=Path)
@@ -19,11 +19,12 @@ def main() -> int:
     server.add_argument("--host", default="127.0.0.1")
     server.add_argument("--port", type=int, default=8765)
     server.add_argument("--open-browser", action="store_true")
+    server.add_argument("--app-window", action="store_true", help="Open in a standalone desktop app window")
     args = parser.parse_args()
     if args.command == "import":
         print(json.dumps(import_save(args.save, args.output), ensure_ascii=False, indent=2))
     else:
-        serve(args.database, args.host, args.port, open_browser=args.open_browser)
+        serve(args.database, args.host, args.port, open_browser=args.open_browser, app_window=args.app_window)
     return 0
 
 

@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=fs.readFileSync('dual_scout/static/app.js','utf8').split("$('search').onclick=")[0];
+const source=fs.readFileSync('cmuniscout/static/app.js','utf8').split("$('search').onclick=")[0];
 const context={};vm.createContext(context);vm.runInContext(source,context);
 const colour=(name,value)=>context.attributeColour(name,value);
 assert.equal(colour('finishing',20),'rgb(34,255,102)');

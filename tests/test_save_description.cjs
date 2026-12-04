@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=fs.readFileSync('dual_scout/static/app.js','utf8').split("$('search').onclick=")[0];
+const source=fs.readFileSync('cmuniscout/static/app.js','utf8').split("$('search').onclick=")[0];
 const context={};vm.createContext(context);vm.runInContext(source,context);
 const base={source_file:'Wrexham.boss0102',source_format:'boss0102',player_count:20,staff_count:10};
 assert.match(context.sourceDescription({...base,game_date_unix_ms:1124755200000}),/In-game date: 23 Aug 2005/);

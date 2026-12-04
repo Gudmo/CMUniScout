@@ -7,11 +7,11 @@ from http.server import ThreadingHTTPServer
 from threading import Thread
 from urllib.request import urlopen
 
-from dual_scout.database import connect, initialise, insert_staff
-from dual_scout.model import STAFF_ATTRIBUTE_NAMES, PERSONALITY_NAMES
-from dual_scout.server import ScoutHandler
-from dual_scout.staff_employment import employment_fields
-from dual_scout.staff_ratings import job_rating, JOB_WEIGHTS, rating_sql
+from cmuniscout.database import connect, initialise, insert_staff
+from cmuniscout.model import STAFF_ATTRIBUTE_NAMES, PERSONALITY_NAMES
+from cmuniscout.server import ScoutHandler
+from cmuniscout.staff_employment import employment_fields
+from cmuniscout.staff_ratings import job_rating, JOB_WEIGHTS, rating_sql
 
 
 class StaffEmploymentTests(unittest.TestCase):

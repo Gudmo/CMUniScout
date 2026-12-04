@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from dual_scout.database import connect, initialise, insert_players, insert_staff
-from dual_scout.importers import division_name, boss_division_names
-from dual_scout.server import refresh_division_names
+from cmuniscout.database import connect, initialise, insert_players, insert_staff
+from cmuniscout.importers import division_name, boss_division_names
+from cmuniscout.server import refresh_division_names
 
 
 class DivisionNameTests(unittest.TestCase):

@@ -15,7 +15,7 @@ Start on Windows
 2. Open PowerShell in that extracted folder.
 3. Run:
 
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Start-DualCMUniScout.ps1"
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Start-CMUniScout.ps1"
 
 CMUniScout starts without loading a save. The browser opens after the server
 starts. Click "Open Save Game" to select a CM01/02 .sav, Boss .boss0102 or .gz file.
@@ -28,13 +28,13 @@ then press Ctrl+F5 in the browser to refresh its scripts and styles.
 Optional commands
 -----------------
 Open a particular save at startup:
-   .\Start-DualCMUniScout.ps1 -SavePath "C:\path\to\your-save.boss0102"
+   .\Start-CMUniScout.ps1 -SavePath "C:\path\to\your-save.boss0102"
 
 Use another port:
-   .\Start-DualCMUniScout.ps1 -Port 8766
+   .\Start-CMUniScout.ps1 -Port 8766
 
 Start from a terminal without the Windows launcher:
-   python -m scout serve --open-browser
+   python -m cmuniscout serve --open-browser
 
 If "python" is not recognized, install Python and ensure the Python command is
 available in a newly opened terminal.
@@ -43,6 +43,6 @@ Package contents
 ----------------
 Application, interface, launcher, documentation, extraction utilities and tests.
 No personal saves, SQLite caches, game executables, ISO/CAB files or historical
-CM CMUniScout source archives are included.
+CM Scout source archives are included.
 
 See SCOUT.md for functionality and formula notes.

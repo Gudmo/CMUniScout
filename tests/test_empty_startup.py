@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 import unittest
 from unittest.mock import patch
 
-from dual_scout.server import ScoutHandler, create_empty_database, serve
+from cmuniscout.server import ScoutHandler, create_empty_database, serve
 
 
 class EmptyStartupTests(unittest.TestCase):
@@ -17,7 +17,7 @@ class EmptyStartupTests(unittest.TestCase):
             root = Path(directory)
             database = root / "empty.sqlite"
             create_empty_database(database)
-            handler = type("EmptyHandler", (ScoutHandler,), {"database_path": database, "static_dir": Path("dual_scout/static"), "cache_directory": root})
+            handler = type("EmptyHandler", (ScoutHandler,), {"database_path": database, "static_dir": Path("cmuniscout/static"), "cache_directory": root})
             server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -49,7 +49,7 @@ class EmptyStartupTests(unittest.TestCase):
             self.assertTrue(database.exists())
             self.assertEqual(cache_directory, Path.cwd())
         with TemporaryDirectory() as directory:
-            with patch("dual_scout.server.Path.cwd", return_value=Path(directory)), patch("dual_scout.server._serve", side_effect=inspect):
+            with patch("cmuniscout.server.Path.cwd", return_value=Path(directory)), patch("cmuniscout.server._serve", side_effect=inspect):
                 serve(None, "127.0.0.1", 0)
         self.assertEqual(len(seen), 1)
         self.assertFalse(seen[0].exists())

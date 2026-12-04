@@ -1,20 +1,20 @@
 import unittest
 
-from dual_scout.importers import _relative_high, _relative_low, _staff_attribute_value
-from dual_scout.model import ATTRIBUTE_NAMES, PERSONALITY_NAMES, POSITION_NAMES, STAFF_ATTRIBUTE_NAMES, short_position
-from dual_scout.nations import NATION_NAMES, nation_name
-from dual_scout.ratings import calculate_ratings
-from dual_scout.server import build_filter
-from dual_scout.server import ensure_regen_columns, refresh_position_labels, ScoutHandler
+from cmuniscout.importers import _relative_high, _relative_low, _staff_attribute_value
+from cmuniscout.model import ATTRIBUTE_NAMES, PERSONALITY_NAMES, POSITION_NAMES, STAFF_ATTRIBUTE_NAMES, short_position
+from cmuniscout.nations import NATION_NAMES, nation_name
+from cmuniscout.ratings import calculate_ratings
+from cmuniscout.server import build_filter
+from cmuniscout.server import ensure_regen_columns, refresh_position_labels, ScoutHandler
 import sqlite3
 import tempfile
 import gzip
 import json
 from pathlib import Path
-from dual_scout.database import initialise, insert_staff, insert_players, connect
-from dual_scout.importers import load_boss
-from dual_scout.staff_ratings import job_rating
-from dual_scout.server import refresh_staff_ratings
+from cmuniscout.database import initialise, insert_staff, insert_players, connect
+from cmuniscout.importers import load_boss
+from cmuniscout.staff_ratings import job_rating
+from cmuniscout.server import refresh_staff_ratings
 
 
 class ModelTests(unittest.TestCase):

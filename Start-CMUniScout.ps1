@@ -21,14 +21,14 @@ try {
         if (-not $CachePath) {
             $BaseName = [IO.Path]::GetFileNameWithoutExtension($ResolvedSave)
             $SafeName = $BaseName -replace '[^A-Za-z0-9._-]', '_'
-            $CachePath = Join-Path $ProjectRoot "dual_scout_$SafeName.sqlite"
+            $CachePath = Join-Path $ProjectRoot "cmuniscout_$SafeName.sqlite"
         }
-        & python -m dual_scout import $ResolvedSave --output $CachePath
+        & python -m cmuniscout import $ResolvedSave --output $CachePath
         if ($LASTEXITCODE -ne 0) {
-            throw "Dual Scout import failed with exit code $LASTEXITCODE"
+            throw "CMUniScout import failed with exit code $LASTEXITCODE"
         }
     }
-    $ServerArguments = @("-m", "dual_scout", "serve")
+    $ServerArguments = @("-m", "cmuniscout", "serve")
     if ($CachePath) {
         $ServerArguments += $CachePath
     }

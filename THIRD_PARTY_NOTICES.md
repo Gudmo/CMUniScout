@@ -1,6 +1,6 @@
 # Third-party source references
 
-The `references/` directory contains the user-supplied CM CMUniScout 2.00 and 3.10
+The `references/` directory contains the user-supplied CM Scout 2.00 and 3.10
 source archives unpacked for analysis. The source identifies Michael Nygreen as
 the author and states that it was released so others could learn from it and
 create Championship Manager utilities.
