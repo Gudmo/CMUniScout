@@ -1,48 +1,69 @@
-CMUniScout
-===============
+# CMUniScout
 
-This package contains the Python application, browser interface and Windows
-launcher. It is not a standalone Windows executable or Android application.
+**CMUniScout** is a local, read-only scouting application for **Championship Manager 01/02** (`.sav`) and **Boss 01/02** (`.boss0102` / `.gz`) save files.
 
-Requirements
-------------
-Python 3.10 or newer (3.12 recommended), available as "python", and a web browser.
-No third-party Python packages or WSL installation are required.
+It imports saves into a fast local SQLite cache so player search, staff search, ratings, and exports work identically across both save formats without ever modifying your original save file.
 
-Start on Windows
-----------------
-1. Extract the entire ZIP into a folder.
-2. Open PowerShell in that extracted folder.
-3. Run:
+## Features
 
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Start-CMUniScout.ps1"
+- **Dual save-format support** — Automatic detection for compressed/uncompressed CM 01/02 `.sav` files and Boss 01/02 `.boss0102` / `.gz` saves.
+- **Player Search** — Filter by club, nationality & second nationality, region, club-based region/country, CM01/02 EU eligibility, division, age, CA/PA, value, wage, reputation, contract status & expiry, transfer/loan listing, Bosman departures, release clauses/fees, squad status, Boss regens, and all 42 playing + 8 hidden attributes.
+- **Interactive Position Pitch & Ratings** — Clickable pitch for conjunctive position search, exact CM Scout 2.00 role ratings (`GK`, `D`, `DM`, `M`, `AM`, `W`, `A`), position-adjusted estimates, and PA-projected **Max Scout Rating**.
+- **Staff Search** — Search all 21 staff attributes and 8 personality traits, separate club & national-team employment checks, exclude retired staff, and rate candidates for any role with transparent attribute weights.
+- **Team View & CSV Export** — Inspect full club squads and staff lists, or export filtered player results to CSV.
 
-CMUniScout starts without loading a save. The browser opens after the server
-starts. Click "Open Save Game" to select a CM01/02 .sav, Boss .boss0102 or .gz file.
-Your original save is read only; the app creates a separate searchable cache.
+## Quick Start (Windows)
 
-Keep the PowerShell window open while scouting. Press Ctrl+C to stop the server.
-If you already had an older version open, stop it before launching this version,
-then press Ctrl+F5 in the browser to refresh its scripts and styles.
+No Python installation is required.
 
-Optional commands
------------------
-Open a particular save at startup:
-   .\Start-CMUniScout.ps1 -SavePath "C:\path\to\your-save.boss0102"
+1. Download **`CMUniScout.exe`** from the [Releases](https://github.com/Gudmo/CMUniScout/releases) page.
+2. Double-click **`CMUniScout.exe`**.
+   - CMUniScout opens in an independent Private/Incognito desktop window (with browser extensions disabled) and no background terminal window.
+   - If Windows SmartScreen shows a warning because the executable is unsigned, click **More info → Run anyway**.
+3. Click **Open Save Game** and select a `.sav`, `.boss0102`, or `.gz` save file.
+   - Your original save is opened read-only; CMUniScout writes a separate `.sqlite` cache next to the executable (or in `%LOCALAPPDATA%\CMUniScout` if the folder is read-only).
+4. Close the CMUniScout window when finished — the local server shuts down automatically.
 
-Use another port:
-   .\Start-CMUniScout.ps1 -Port 8766
+You can also drag and drop an existing `.sqlite` cache onto `CMUniScout.exe` to reopen it directly.
 
-Start from a terminal without the Windows launcher:
-   python -m cmuniscout serve --open-browser
+## Running from Source (Python)
 
-If "python" is not recognized, install Python and ensure the Python command is
-available in a newly opened terminal.
+Requires **Python 3.10+** (standard library only — no third-party packages needed).
 
-Package contents
-----------------
-Application, interface, launcher, documentation, extraction utilities and tests.
-No personal saves, SQLite caches, game executables, ISO/CAB files or historical
-CM Scout source archives are included.
+```powershell
+# Standalone desktop window (Private mode, extensions disabled)
+python -m cmuniscout serve --app-window
 
-See SCOUT.md for functionality and formula notes.
+# Or open in a regular Private browser window
+python -m cmuniscout serve --open-browser
+```
+
+Windows PowerShell launcher (supports `-SavePath`, `-CachePath`, `-Port`, `-NoBrowser`):
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Start-CMUniScout.ps1"
+```
+
+## Building `CMUniScout.exe`
+
+```powershell
+python -m venv .build-venv
+.\.build-venv\Scripts\python.exe -m pip install pyinstaller
+.\.build-venv\Scripts\python.exe build_exe.py
+```
+
+The standalone executable is written to `dist\CMUniScout.exe`.
+
+## Running Tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+## Documentation
+
+- [SCOUT.md](SCOUT.md) — Detailed feature notes, formulas, and CLI usage.
+- [SCOUT_ARCHITECTURE.md](SCOUT_ARCHITECTURE.md) — Architecture and provider design.
+- [BOSS_ATTRIBUTE_MAPPING.md](BOSS_ATTRIBUTE_MAPPING.md) — Boss/CM0102 attribute validation.
+- [RELEASE-NOTES.txt](RELEASE-NOTES.txt) — Version history.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — Historical reference notes.

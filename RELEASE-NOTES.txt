@@ -1,3 +1,16 @@
+CMUniScout 1.0.0 - 4 December 2026
+
+Changes since 0.5.0:
+- Adds standalone Windows executable (CMUniScout.exe) built with PyInstaller
+  (no Python installation required).
+- Launches in an independent Private/Incognito desktop window with browser
+  extensions disabled and automatic server shutdown when the window closes.
+- Waits until the local server responds before opening the UI window.
+- Completes rename from Dual Scout to CMUniScout across package, launcher,
+  tests, packaging script, and documentation.
+
+---
+
 CMUniScout 0.5.0 - 26 November 2026
 
 Changes since 0.4.1:

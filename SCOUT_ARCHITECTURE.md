@@ -82,7 +82,7 @@ the v2 high/low relative-attribute formulas during import.
 3. Native CM 01/02 shortlist read/write; a separate Boss shortlist export only
    if Boss exposes a stable import format.
 4. Contract status, transfer status, release clauses, and expiry filters.
-5. Packaged Windows executable after dependency and code-signing decisions.
+5. Code-signing for the standalone Windows executable (`CMUniScout.exe`, built via `build_exe.py`).
 
 CM Scout 3.10's CM4/03-04 provider is intentionally not enabled in v0.1. It can
 be added as a third provider without altering the search layer.

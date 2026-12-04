@@ -50,27 +50,40 @@ python3 -m cmuniscout import "Wrexham 2001-07-14.sav" \
 
 ## Run the local interface
 
-Start without loading any save (the default):
+### Standalone Windows executable (recommended)
+
+Double-click **`CMUniScout.exe`** (downloaded from GitHub Releases or built via
+`build_exe.py`). No Python installation is required. CMUniScout starts empty,
+opens in an independent Private/Incognito desktop window with browser extensions
+disabled, and shuts down automatically when the window is closed. You can also
+drop an existing `.sqlite` cache onto `CMUniScout.exe` to open it directly.
+
+Click **Open Save Game** in the window to select a `.sav`, `.boss0102`, or `.gz`
+file. No Wrexham save or existing cache is required. Each default launch starts
+empty.
+
+### From source (Python / PowerShell)
+
+Start without loading any save using the PowerShell launcher:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Start-CMUniScout.ps1"
 ```
 
-Click **Open Save Game** in the browser to select a `.sav`, `.boss0102`, or `.gz`
-file. No Wrexham save or existing cache is required. Each default launch starts
-empty. An explicit `-SavePath` imports that save, or `-CachePath` opens a specified
+An explicit `-SavePath` imports that save, or `-CachePath` opens a specified
 existing cache. Relative paths are resolved from the launcher's project folder.
 The browser opens after the local server binds its port.
 
-The equivalent command is `python -m cmuniscout serve` (no database argument).
-To explicitly open an existing cache:
+The equivalent Python commands are:
 
 ```bash
-python3 -m cmuniscout serve cmuniscout_boss.sqlite
+python -m cmuniscout serve --app-window   # standalone Private desktop window
+python -m cmuniscout serve --open-browser # Private browser window
+python -m cmuniscout serve cmuniscout_boss.sqlite
 ```
 
-Open `http://127.0.0.1:8765`. Use `Ctrl+C` to stop it. The service binds only
-to localhost by default.
+When running without `--app-window`, open `http://127.0.0.1:8765` and use
+`Ctrl+C` to stop it. The service binds only to localhost by default.
 
 Current features:
 
