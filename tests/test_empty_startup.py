@@ -43,6 +43,8 @@ class EmptyStartupTests(unittest.TestCase):
                 player = get("/api/players")["players"][0]
                 self.assertEqual(player["name"], "New Save")
                 self.assertIn("finishing", player)
+                detail = get(f"/api/player/{player['id']}")
+                self.assertEqual(detail["training_recommendation"]["levels"]["Fitness"], "Medium")
             finally:
                 server.shutdown()
                 server.server_close()

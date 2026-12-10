@@ -24,6 +24,7 @@ from .model import POSITION_NAMES
 from .ratings import ROLE_LABELS, ROLE_WEIGHTS
 from .search_data import SEARCH_COLUMNS, REGION_NAMES
 from .staff_ratings import JOB_WEIGHTS, job_rating, rating_sql
+from .training import recommend_training
 
 
 SORTABLE = {
@@ -247,7 +248,10 @@ class ScoutHandler(BaseHTTPRequestHandler):
                 player_id = int(parsed.path.rsplit("/", 1)[1])
                 with connect(self.database_path) as db:
                     row = db.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
-                return self.send_json(dict(row) if row else {"error": "not found"}, HTTPStatus.OK if row else HTTPStatus.NOT_FOUND)
+                detail = dict(row) if row else {"error": "not found"}
+                if row:
+                    detail["training_recommendation"] = recommend_training(detail)
+                return self.send_json(detail, HTTPStatus.OK if row else HTTPStatus.NOT_FOUND)
             if parsed.path.startswith("/api/staff/"):
                 staff_id = int(parsed.path.rsplit("/", 1)[1])
                 with connect(self.database_path) as db:

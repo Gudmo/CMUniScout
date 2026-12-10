@@ -1,3 +1,16 @@
+CMUniScout 1.1.1 - 10 December 2026
+
+Changes since 1.1.0:
+- Adds player-specific training suggestions to player profiles. Each shows
+  the five training intensities, approximate workload, and the trainable
+  attributes behind the suggested focus.
+- Uses a balanced schedule when intensive training has little role-weighted
+  benefit or the player's character and fitness make it less suitable.
+- Training suggestions do not predict CA growth or account for current
+  condition, injuries, coaching assignments, or the existing schedule.
+
+---
+
 CMUniScout 1.1.0 - 10 December 2026
 
 Changes since 1.0.0:

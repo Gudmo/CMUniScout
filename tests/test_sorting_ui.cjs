@@ -66,6 +66,10 @@ async function main(){
  assert.equal(vm.runInContext('selectedColumns("staff").length',context),2);
  assert.match(saved.get('cmuniscout.columns.v1'),/judgement/);
  assert.equal(vm.runInContext("formatColumn({scout_role:'am'},'scout_role')",context),'AM');
+ const training=vm.runInContext("trainingMarkup({name:'Push Skills',reason:'Improve passing',levels:{Fitness:'Medium',Skills:'Intensive'},workload:74,new_position:'None',new_side:'None',opportunities:[{attribute:'passing',current:12}]})",context);
+ assert.match(training,/Suggested training — Push Skills/);
+ assert.match(training,/Passing 12\/20/);
+ assert.match(training,/Skills<\/span><strong>Intensive/);
  console.log('List UI passed: sorting, stale responses, flexible columns, and separate player/staff choices.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

@@ -89,6 +89,9 @@ Current features:
 
 - a gear above player and staff results for choosing any number of available
   columns; the two views keep separate choices in browser storage
+- a copyable training schedule on each player profile, using trainable
+  attribute gaps, role weights, Determination, Professionalism, age, Natural
+  Fitness, and Injury Proneness; it keeps New Position and New Side at None
 - automatic CM 01/02/Boss save-format detection
 - compressed and uncompressed CM 01/02 containers
 - all 42 CM 01/02 player attributes
@@ -225,6 +228,18 @@ future score or a mathematical maximum.
 
 Reopen a Boss save after upgrading to recalculate the PA projections in its
 SQLite cache. Existing cached projections are not changed on startup.
+
+The training suggestion uses the five category mappings and safe schedule
+patterns from the [Boss 01/02 training guide](https://boss0102.com/guides/cm-01-02-training.html).
+For outfield players, it scores the trainable gaps using the player's best
+scout role weights. It suggests one Intensive category only when Determination
+and Professionalism are high enough and age, Natural Fitness, and Injury
+Proneness are suitable. Otherwise it suggests the balanced General schedule.
+Goalkeepers get Medium Fitness and Tactics with Intensive Goalkeeping. These
+thresholds are CMUniScout heuristics, not the game's schedule selection code.
+Training does not itself raise CA, and the save cache does not include current
+condition, injuries, coaching assignments, or a player's existing schedule.
+Use a lighter recovery schedule for short spells when needed.
 
 Staff attributes are not all stored the same way. Adaptability, Determination,
 Working With Youngsters, Level of Discipline, and the other direct fields use

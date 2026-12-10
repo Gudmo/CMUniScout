@@ -5,6 +5,7 @@ dist/
 .build-venv/
 .tmp-tests/
 SaveGames/
+.codex-attachments/
 *.spec
 *.sqlite
 *.sqlite-shm
