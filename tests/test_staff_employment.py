@@ -56,6 +56,7 @@ class StaffEmploymentTests(unittest.TestCase):
             self.assertEqual([row['name'] for row in result], ['Free Scout', 'Generic candidate'])
             self.assertEqual([row['job_rating'] for row in result], [100, 25])
             self.assertTrue(all(row['job_rating_role'] == 'scout' for row in result))
+            self.assertTrue(all('judgement' in row and 'judging_potential' in row for row in result))
             handler.staff({'job': ['unemployed']})  # Old links use the employment filter.
             self.assertEqual(results[-1]['total'], 2)
             cls = type('EmploymentHandler', (ScoutHandler,), {'database_path': database})

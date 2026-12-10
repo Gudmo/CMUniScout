@@ -235,8 +235,10 @@ class ScoutHandler(BaseHTTPRequestHandler):
                     based_nations = [row[0] for row in db.execute("SELECT DISTINCT based_nation FROM players WHERE based_nation <> '' ORDER BY based_nation")]
                     squad_statuses = [row[0] for row in db.execute("SELECT DISTINCT squad_status FROM players WHERE squad_status <> '' ORDER BY squad_status")]
                     contract_types = [row[0] for row in db.execute("SELECT DISTINCT contract_type FROM players WHERE contract_type <> '' ORDER BY contract_type")]
+                    player_columns = [row[1] for row in db.execute("PRAGMA table_info(players)") if row[1] != "id"]
+                    staff_columns = [row[1] for row in db.execute("PRAGMA table_info(staff)") if row[1] != "id"]
                 role_weights = {role: {key.lstrip('!'): value for key, value in weights.items() if key != '_ca'} for role, weights in ROLE_WEIGHTS.items()}
-                return self.send_json({"metadata": metadata, "attributes": ATTRIBUTE_NAMES, "personality": PERSONALITY_NAMES, "positions": POSITION_NAMES, "staff_attributes": STAFF_ATTRIBUTE_NAMES, "staff_jobs": jobs, "staff_rating_roles": list(JOB_WEIGHTS), "contract_types": contract_types, "clubs": clubs, "nations": nations, "divisions": divisions, "regions": sorted(REGION_NAMES.values()), "based_nations": based_nations, "squad_statuses": squad_statuses, "roles": ROLE_LABELS, "role_weights": role_weights})
+                return self.send_json({"metadata": metadata, "attributes": ATTRIBUTE_NAMES, "personality": PERSONALITY_NAMES, "positions": POSITION_NAMES, "staff_attributes": STAFF_ATTRIBUTE_NAMES, "staff_jobs": jobs, "staff_rating_roles": list(JOB_WEIGHTS), "contract_types": contract_types, "clubs": clubs, "nations": nations, "divisions": divisions, "regions": sorted(REGION_NAMES.values()), "based_nations": based_nations, "squad_statuses": squad_statuses, "roles": ROLE_LABELS, "role_weights": role_weights, "columns": {"players": player_columns, "staff": ["employer", *staff_columns]}, "sortable_columns": {"players": sorted(SORTABLE), "staff": sorted(STAFF_SORTABLE)}})
             if parsed.path == "/api/players":
                 return self.players(parse_qs(parsed.query))
             if parsed.path == "/api/staff":
@@ -311,12 +313,11 @@ class ScoutHandler(BaseHTTPRequestHandler):
         order = sort_order(params, SORTABLE, "potential_ability")
         page = max(1, int(params.get("page", ["1"])[0]))
         limit = min(200, max(10, int(params.get("limit", ["50"])[0])))
-        select = "id,source_id,name,club,nation,division,age,position,current_ability,potential_ability,scout_rating,potential_scout_rating,scout_role,wage,market_value,is_regen,regen_source_id,regen_source_name"
         with connect(self.database_path) as db:
             total = db.execute(f"SELECT COUNT(*) FROM players{where}", values).fetchone()[0]
             regen_available = bool(db.execute("SELECT 1 FROM players WHERE is_regen IS NOT NULL LIMIT 1").fetchone())
             rows = db.execute(
-                f'SELECT {select} FROM players{where} ORDER BY {order} LIMIT ? OFFSET ?',
+                f'SELECT * FROM players{where} ORDER BY {order} LIMIT ? OFFSET ?',
                 [*values, limit, (page - 1) * limit],
             ).fetchall()
         self.send_json({"total": total, "page": page, "limit": limit, "regen_detection_available": regen_available, "players": [dict(row) for row in rows]})
@@ -362,12 +363,17 @@ class ScoutHandler(BaseHTTPRequestHandler):
         page = max(1, int(params.get("page", ["1"])[0])); limit = 50
         order = sort_order(params, STAFF_SORTABLE, "current_ability")
         role = params.get("rate_role", [""])[0]
-        rating_select = f"{rating_sql(role)} AS job_rating, '{role}' AS job_rating_role" if role in JOB_WEIGHTS else "job_rating,job_rating_role"
+        rating_select = f", {rating_sql(role)} AS selected_job_rating" if role in JOB_WEIGHTS else ""
         employer = "CASE WHEN COALESCE(club, '') <> '' THEN club WHEN COALESCE(national_team, '') <> '' THEN national_team || ' (National team)' WHEN is_unemployed = 1 THEN 'Unemployed' ELSE 'Unknown employer' END AS employer"
         with connect(self.database_path) as db:
             total = db.execute(f"SELECT COUNT(*) FROM staff{where}", values).fetchone()[0]
-            rows = db.execute(f"SELECT id,name,club,nation,age,job,current_ability,potential_ability,national_team,national_job,is_unemployed,{employer},{rating_select} FROM staff{where} ORDER BY {order} LIMIT ? OFFSET ?", [*values, limit, (page-1)*limit]).fetchall()
-        self.send_json({"total": total, "page": page, "limit": limit, "staff": [dict(row) for row in rows]})
+            rows = db.execute(f"SELECT staff.*, {employer}{rating_select} FROM staff{where} ORDER BY {order} LIMIT ? OFFSET ?", [*values, limit, (page-1)*limit]).fetchall()
+        results = [dict(row) for row in rows]
+        if role in JOB_WEIGHTS:
+            for result in results:
+                result["job_rating"] = result.pop("selected_job_rating")
+                result["job_rating_role"] = role
+        self.send_json({"total": total, "page": page, "limit": limit, "staff": results})
 
 
 def create_empty_database(database: Path) -> None:

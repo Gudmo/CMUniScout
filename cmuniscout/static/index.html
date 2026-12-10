@@ -68,15 +68,16 @@
       <details><summary id="attribute-summary">Playing attribute ranges</summary><div id="attributes" class="attribute-grid"></div></details>
       <details><summary id="hidden-summary">Hidden attribute ranges</summary><div id="personality" class="attribute-grid"></div></details>
     </section>
-    <div class="results-head"><span id="count"></span><span><button id="previous" class="secondary">Previous</button><button id="next" class="secondary">Next</button></span></div>
+    <div class="results-head"><span id="count"></span><span class="results-actions"><button id="column-settings" class="secondary" type="button" aria-label="Choose list columns" title="Choose list columns">⚙ Columns</button><button id="previous" class="secondary">Previous</button><button id="next" class="secondary">Next</button></span></div>
     <div class="table-wrap"><table><thead><tr id="result-head">
       <th data-sort="name">Player</th><th data-sort="club">Club</th><th data-sort="age">Age</th><th data-sort="position">Position</th>
-      <th data-sort="current_ability">CA</th><th data-sort="potential_ability">PA</th><th data-sort="scout_rating">Scout Rating</th><th data-sort="potential_scout_rating">Max Scout Rating</th><th data-sort="market_value">Value</th><th data-sort="wage">Wage</th>
+      <th data-sort="current_ability">CA</th><th data-sort="potential_ability">PA</th><th data-sort="scout_rating">Scout Rating</th><th data-sort="potential_scout_rating">Projected at PA</th><th data-sort="market_value">Value</th><th data-sort="wage">Wage</th>
     </tr></thead><tbody id="players"></tbody></table></div>
   </main>
   <dialog id="detail"><button id="close" class="close">×</button><div id="detail-content"></div></dialog>
   <dialog id="positions-dialog" class="positions-dialog"><button id="close-positions" class="close">×</button><div id="positions-content"></div></dialog>
   <dialog id="team-dialog"><button id="close-team" class="close">×</button><div id="team-content"></div></dialog>
+  <dialog id="columns-dialog" aria-labelledby="columns-title"><button id="close-columns" class="close" type="button" aria-label="Close column chooser">×</button><h2 id="columns-title">Choose list columns</h2><p class="muted">Select any number of available columns. Player and staff choices are saved separately.</p><label class="column-search-label">Find a column<input id="column-search" type="search" placeholder="Search columns"></label><div class="column-actions"><button id="select-all-columns" class="secondary" type="button">Select all</button><button id="clear-columns" class="secondary" type="button">Name only</button><button id="reset-columns" class="secondary" type="button">Reset defaults</button></div><p id="column-count" class="muted"></p><div id="column-options" class="column-options"></div></dialog>
   <script src="/app.js"></script>
 </body>
 </html>

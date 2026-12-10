@@ -87,6 +87,8 @@ When running without `--app-window`, open `http://127.0.0.1:8765` and use
 
 Current features:
 
+- a gear above player and staff results for choosing any number of available
+  columns; the two views keep separate choices in browser storage
 - automatic CM 01/02/Boss save-format detection
 - compressed and uncompressed CM 01/02 containers
 - all 42 CM 01/02 player attributes
@@ -108,11 +110,11 @@ Current features:
   components, role weights, and position-adjusted rating estimates
 - separate Playing Attributes and Hidden Attributes sections in player display
   and search
-- current, natural-position potential, and PA-projected maximum ratings in the
-  Positions overlay; the first player overlay continues to show current raw
-  CM Scout role ratings
-- sortable Max Scout Rating column in the main player results, using the
-  PA-projected maximum for the player's eligible role set
+- position-adjusted current, natural-position current, and PA-projected
+  ratings in the Positions overlay; the first player overlay continues to
+  show current raw CM Scout role ratings
+- sortable Projected at PA column in the main player results, using the
+  PA projection for the player's eligible role set
 - staff-specific search with job selection, unemployed-only filtering, and
   separate player/staff controls
 - minimum and maximum Home, Current, and World Reputation filters for players
@@ -212,11 +214,17 @@ penalty. This avoids treating an accomplished footballer as having zero
 ability outside his known positions, while still penalizing unfamiliar roles.
 It does not claim to reproduce an undocumented match-engine formula.
 
-Potential Position Rating removes only the positional-familiarity penalty and
+Current at Natural Position removes only the positional-familiarity penalty and
 therefore answers how the player rates at proficiency 20 in the selected
-position using his current attributes. Max at PA projects CA-dependent player
-intrinsics at Potential Ability, recalculates the exact CM Scout role formula,
-and leaves direct and personality attributes unchanged.
+position using his current attributes. Projected at PA estimates the scout
+rating if CA reaches PA. For Boss saves, it applies the change in each
+CA-dependent intrinsic curve to the saved displayed attribute; original CM
+saves use their native conversion. Direct attributes, personality and
+positions stay at their current values. This is a scenario, not a guaranteed
+future score or a mathematical maximum.
+
+Reopen a Boss save after upgrading to recalculate the PA projections in its
+SQLite cache. Existing cached projections are not changed on startup.
 
 Staff attributes are not all stored the same way. Adaptability, Determination,
 Working With Youngsters, Level of Discipline, and the other direct fields use

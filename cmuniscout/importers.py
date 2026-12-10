@@ -196,7 +196,7 @@ def load_boss(path: Path) -> tuple[dict, list[dict], list[dict]]:
         row.update(personality)
         row.update({f"pos_{key}": value for key, value in positions.items()})
         row.update(calculate_ratings(row, positions))
-        row.update(_potential_scout_ratings(row, attrs, player.get("intrinsic"), positions))
+        row.update(_potential_scout_ratings(row, attrs, player.get("intrinsic"), positions, boss=True))
         rows.append(row)
     staff_rows = []
     for person in people:
@@ -341,10 +341,29 @@ def _project_player_attributes(current: dict[str, int], intrinsic: dict | None, 
     return projected
 
 
-def _potential_scout_ratings(row: dict, attrs: dict[str, int], intrinsic: dict | None, positions: dict[str, int]) -> dict[str, float]:
+def _project_boss_player_attributes(current: dict[str, int], intrinsic: dict | None, current_ability: int, ability: int) -> dict[str, int]:
+    """Apply the CA-driven change to Boss's saved display values.
+
+    Boss's named intrinsic values predict attribute *changes* through the
+    relative curve, but its saved 1–20 display values have a different base.
+    Anchoring at the saved value also makes a zero CA gap an identity.
+    """
+    projected = dict(current)
+    for source, value in (intrinsic or {}).items():
+        name = "vision" if source == "creativity" else source
+        if name in current and isinstance(value, int):
+            change = _relative_high(value, ability) - _relative_high(value, current_ability)
+            projected[name] = max(1, min(20, current[name] + change))
+    return projected
+
+
+def _potential_scout_ratings(row: dict, attrs: dict[str, int], intrinsic: dict | None, positions: dict[str, int], *, boss: bool = False) -> dict[str, float]:
     ability = row.get("potential_ability") or row.get("current_ability") or 0
     projected = dict(row)
-    projected.update(_project_player_attributes(attrs, intrinsic, positions, ability))
+    if boss:
+        projected.update(_project_boss_player_attributes(attrs, intrinsic, row.get("current_ability") or 0, ability))
+    else:
+        projected.update(_project_player_attributes(attrs, intrinsic, positions, ability))
     projected["current_ability"] = ability
     ratings = calculate_ratings(projected, positions)
     return {

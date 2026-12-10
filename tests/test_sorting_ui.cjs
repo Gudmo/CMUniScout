@@ -2,6 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync('cmuniscout/static/app.js','utf8').split("$('search').onclick=")[0];
 const elements=new Map(),requests=[];
+const saved=new Map();
 let headers=[];
 function element(id){
  if(!elements.has(id)){
@@ -11,7 +12,7 @@ function element(id){
  }
  return elements.get(id);
 }
-const context={URLSearchParams,document:{getElementById:element,querySelectorAll:selector=>selector==='#result-head th[data-sort]'?headers:[]},fetch:url=>new Promise(resolve=>requests.push({url,resolve:data=>resolve({json:async()=>data})}))};
+const context={URLSearchParams,localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)},document:{getElementById:element,querySelectorAll:selector=>selector==='#result-head th[data-sort]'?headers:[]},fetch:url=>new Promise(resolve=>requests.push({url,resolve:data=>resolve({json:async()=>data})}))};
 vm.createContext(context);vm.runInContext(source,context);
 const response=(staff=false,total=0)=>({total,page:1,limit:50,players:[],staff:[],regen_detection_available:true});
 async function main(){
@@ -54,6 +55,17 @@ async function main(){
  assert.equal(requests.length,before);
  assert.match(element('count').textContent,/No save loaded/);
  assert.equal(element('export').hidden,true);
- console.log('Sorting UI passed: header clicks, direction toggle, staff rating, keyboard and stale-response protection.');
+ vm.runInContext("state.columnCatalog={players:[...DEFAULT_COLUMNS.players,'finishing','pos_attacker'],staff:[...DEFAULT_COLUMNS.staff,'judgement']};state.lastResults.players=[{id:7,name:'Example',finishing:20,pos_attacker:15}];state.mode='players'",context);
+ assert.equal(vm.runInContext("changeColumns(['name','finishing','pos_attacker'])",context),true);
+ assert.match(element('result-head').innerHTML,/Finishing/);
+ assert.match(element('players').innerHTML,/20<\/td>/);
+ assert.equal(vm.runInContext('selectedColumns("players").length',context),3);
+ assert.equal(vm.runInContext('changeColumns([])',context),false);
+ vm.runInContext("state.mode='staff';changeColumns(['name','judgement'])",context);
+ assert.equal(vm.runInContext('selectedColumns("players").length',context),3);
+ assert.equal(vm.runInContext('selectedColumns("staff").length',context),2);
+ assert.match(saved.get('cmuniscout.columns.v1'),/judgement/);
+ assert.equal(vm.runInContext("formatColumn({scout_role:'am'},'scout_role')",context),'AM');
+ console.log('List UI passed: sorting, stale responses, flexible columns, and separate player/staff choices.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

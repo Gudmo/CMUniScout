@@ -26,7 +26,11 @@ class EmptyStartupTests(unittest.TestCase):
                 with urlopen(base + path) as response:
                     return json.load(response)
             try:
-                self.assertFalse(get("/api/meta")["metadata"]["save_loaded"])
+                meta = get("/api/meta")
+                self.assertFalse(meta["metadata"]["save_loaded"])
+                self.assertIn("finishing", meta["columns"]["players"])
+                self.assertIn("judgement", meta["columns"]["staff"])
+                self.assertIn("employer", meta["columns"]["staff"])
                 self.assertEqual(get("/api/players")["total"], 0)
                 self.assertEqual(get("/api/staff")["total"], 0)
                 people = {"1": {"id": 1, "first": "New", "second": "Save", "player": {}, "job": "player"}}
@@ -36,7 +40,9 @@ class EmptyStartupTests(unittest.TestCase):
                 with urlopen(request) as response:
                     self.assertTrue(json.load(response)["ok"])
                 self.assertEqual(get("/api/meta")["metadata"]["source_file"], "selected.boss0102")
-                self.assertEqual(get("/api/players")["players"][0]["name"], "New Save")
+                player = get("/api/players")["players"][0]
+                self.assertEqual(player["name"], "New Save")
+                self.assertIn("finishing", player)
             finally:
                 server.shutdown()
                 server.server_close()

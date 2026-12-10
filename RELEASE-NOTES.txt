@@ -1,3 +1,16 @@
+CMUniScout 1.1.0 - 10 December 2026
+
+Changes since 1.0.0:
+- Adds a gear button above player and staff results for choosing any available
+  cache columns, including attributes, positions, ratings, and employment.
+  Player and staff selections are kept separately in browser storage.
+- Corrects Boss PA projections by applying CA-driven attribute changes to
+  the saved displayed values. The list now labels this a projection, not a
+  guaranteed maximum. Reopen Boss saves to refresh existing SQLite caches.
+- Adds a player rating benchmark cohort for comparing saves.
+
+---
+
 CMUniScout 1.0.0 - 4 December 2026
 
 Changes since 0.5.0:

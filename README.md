@@ -8,7 +8,8 @@ It imports saves into a fast local SQLite cache so player search, staff search, 
 
 - **Dual save-format support** — Automatic detection for compressed/uncompressed CM 01/02 `.sav` files and Boss 01/02 `.boss0102` / `.gz` saves.
 - **Player Search** — Filter by club, nationality & second nationality, region, club-based region/country, CM01/02 EU eligibility, division, age, CA/PA, value, wage, reputation, contract status & expiry, transfer/loan listing, Bosman departures, release clauses/fees, squad status, Boss regens, and all 42 playing + 8 hidden attributes.
-- **Interactive Position Pitch & Ratings** — Clickable pitch for conjunctive position search, exact CM Scout 2.00 role ratings (`GK`, `D`, `DM`, `M`, `AM`, `W`, `A`), position-adjusted estimates, and PA-projected **Max Scout Rating**.
+- **Customizable result columns** — Use the gear above player or staff results to show any available cache columns. Choices are saved separately for each view in the browser session.
+- **Interactive Position Pitch & Ratings** — Clickable pitch for conjunctive position search, exact CM Scout 2.00 role ratings (`GK`, `D`, `DM`, `M`, `AM`, `W`, `A`), position-adjusted estimates, and **Projected at PA** rating.
 - **Staff Search** — Search all 21 staff attributes and 8 personality traits, separate club & national-team employment checks, exclude retired staff, and rate candidates for any role with transparent attribute weights.
 - **Team View & CSV Export** — Inspect full club squads and staff lists, or export filtered player results to CSV.
 

@@ -16,7 +16,7 @@ def main():
         raise FileExistsError(f"Refusing to overwrite existing release: {target}")
     files = [root / filename for filename in (
         "README.md", "LICENSE", "RELEASE-NOTES.txt", "Start-CMUniScout.ps1",
-        "SCOUT.md", "SCOUT_ARCHITECTURE.md", "BOSS_ATTRIBUTE_MAPPING.md",
+        "SCOUT.md", "SCOUT_ARCHITECTURE.md", "BOSS_ATTRIBUTE_MAPPING.md", "RATING_BENCHMARK.md",
         "THIRD_PARTY_NOTICES.md", "extract_boss0102.py", "unpack_cm0102_sav.py",
         "package_cmuniscout.py",
     )]

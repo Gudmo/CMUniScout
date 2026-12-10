@@ -1,6 +1,6 @@
 import unittest
 
-from cmuniscout.importers import _relative_high, _relative_low, _staff_attribute_value
+from cmuniscout.importers import _potential_scout_ratings, _project_boss_player_attributes, _relative_high, _relative_low, _staff_attribute_value
 from cmuniscout.model import ATTRIBUTE_NAMES, PERSONALITY_NAMES, POSITION_NAMES, STAFF_ATTRIBUTE_NAMES, short_position
 from cmuniscout.nations import NATION_NAMES, nation_name
 from cmuniscout.ratings import calculate_ratings
@@ -208,6 +208,27 @@ class ModelTests(unittest.TestCase):
         ratings = calculate_ratings(row, positions)
         self.assertEqual(ratings["scout_role"], "d")
         self.assertTrue(0 <= ratings["scout_d"] <= 100)
+
+    def test_boss_pa_projection_anchors_at_current_display_values(self):
+        attrs = dict.fromkeys(ATTRIBUTE_NAMES, 10)
+        attrs.update(anticipation=16, crossing=14, reflexes=7, vision=20)
+        intrinsic = {"anticipation": -24, "crossing": -33, "reflexes": -28, "creativity": 20}
+        self.assertEqual(_project_boss_player_attributes(attrs, intrinsic, 146, 146), attrs)
+        projected = _project_boss_player_attributes(attrs, intrinsic, 146, 190)
+        self.assertEqual(projected["anticipation"], 19)
+        self.assertEqual(projected["crossing"], 17)
+        self.assertGreaterEqual(projected["reflexes"], attrs["reflexes"])
+        self.assertEqual(projected["vision"], 20)
+
+        row = {**attrs, **dict.fromkeys(PERSONALITY_NAMES, 10), "current_ability": 146, "potential_ability": 146}
+        positions = dict.fromkeys(POSITION_NAMES, 0)
+        positions["midfielder"] = positions["central"] = 20
+        current = calculate_ratings(row, positions)
+        same_pa = _potential_scout_ratings(row, attrs, intrinsic, positions, boss=True)
+        self.assertEqual(same_pa["potential_scout_rating"], current["scout_rating"])
+        row["potential_ability"] = 190
+        higher_pa = _potential_scout_ratings(row, attrs, intrinsic, positions, boss=True)
+        self.assertGreater(higher_pa["potential_scout_rating"], current["scout_rating"])
 
     def test_repeated_position_filters_use_all_selected_requirements(self):
         where, values = build_filter({"pos": ["defender", "left_side", "central"]})

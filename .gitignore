@@ -3,6 +3,8 @@ __pycache__/
 build/
 dist/
 .build-venv/
+.tmp-tests/
+SaveGames/
 *.spec
 *.sqlite
 *.sqlite-shm
