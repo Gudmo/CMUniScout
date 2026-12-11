@@ -1,3 +1,11 @@
+CMUniScout 1.1.2 - 11 December 2026
+
+Changes since 1.1.1:
+- Adds clickable, keyboard-accessible sorting to every player and staff
+  column in Open Team. Each table keeps its own sort direction.
+
+---
+
 CMUniScout 1.1.1 - 10 December 2026
 
 Changes since 1.1.0:

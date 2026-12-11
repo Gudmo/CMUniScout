@@ -3,16 +3,16 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const source=fs.readFileSync('cmuniscout/static/app.js','utf8').split("$('search').onclick=")[0];
 const elements=new Map(),requests=[];
 const saved=new Map();
-let headers=[];
+let headers=[],teamButtons=[];
 function element(id){
  if(!elements.has(id)){
   const e={value:'',checked:false,style:{},textContent:'',dataset:{},setAttribute(k,v){this[k]=v}};
-  Object.defineProperty(e,'innerHTML',{set(value){this.html=value;if(id==='result-head')headers=[...value.matchAll(/<th data-sort="([^"]+)">([^<]+)<\/th>/g)].map(m=>({dataset:{sort:m[1]},textContent:m[2],style:{},setAttribute(k,v){this[k]=v}}))},get(){return this.html||''}});
+  Object.defineProperty(e,'innerHTML',{set(value){this.html=value;if(id==='result-head')headers=[...value.matchAll(/<th data-sort="([^"]+)">([^<]+)<\/th>/g)].map(m=>({dataset:{sort:m[1]},textContent:m[2],style:{},setAttribute(k,v){this[k]=v}}));if(id==='team-content')teamButtons=[...value.matchAll(/<button class="team-sort-button" type="button" data-team-group="([^"]+)" data-team-sort="([^"]+)">/g)].map(m=>({dataset:{teamGroup:m[1],teamSort:m[2]}}))},get(){return this.html||''}});
   elements.set(id,e);
  }
  return elements.get(id);
 }
-const context={URLSearchParams,localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)},document:{getElementById:element,querySelectorAll:selector=>selector==='#result-head th[data-sort]'?headers:[]},fetch:url=>new Promise(resolve=>requests.push({url,resolve:data=>resolve({json:async()=>data})}))};
+const context={URLSearchParams,localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)},document:{getElementById:element,querySelectorAll:selector=>selector==='#result-head th[data-sort]'?headers:selector==='#team-content button[data-team-sort]'?teamButtons:[]},fetch:url=>new Promise(resolve=>requests.push({url,resolve:data=>resolve({json:async()=>data})}))};
 vm.createContext(context);vm.runInContext(source,context);
 const response=(staff=false,total=0)=>({total,page:1,limit:50,players:[],staff:[],regen_detection_available:true});
 async function main(){
@@ -70,6 +70,30 @@ async function main(){
  assert.match(training,/Suggested training — Push Skills/);
  assert.match(training,/Passing 12\/20/);
  assert.match(training,/Skills<\/span><strong>Intensive/);
- console.log('List UI passed: sorting, stale responses, flexible columns, and separate player/staff choices.');
+ element('club').value='Wrexham';element('team-dialog').showModal=()=>{};
+ const team=vm.runInContext('openTeam()',context);
+ assert.equal(requests.at(-1).url,'/api/team?club=Wrexham');
+ requests.at(-1).resolve({players:[{id:1,name:'Adam',position:'D',current_ability:100,potential_ability:150,scout_rating:60},{id:2,name:'Brian',position:'A',current_ability:120,potential_ability:140,scout_rating:85}],staff:[{id:3,name:'Zed',job:'coach',current_ability:120,potential_ability:130},{id:4,name:'Amy',job:'scout',current_ability:90,potential_ability:100}]});
+ await team;
+ const teamIds=group=>[...(group==='players'?element('team-content').innerHTML.split('<h3>Staff')[0]:element('team-content').innerHTML.split('<h3>Staff')[1]).matchAll(/<tr class="[ps]" data-id="(\d+)"/g)].map(m=>Number(m[1]));
+ assert.deepEqual(teamIds('players'),[1,2]);
+ assert.deepEqual(teamIds('staff'),[3,4]);
+ assert.equal(teamButtons.length,9);
+ teamButtons.find(b=>b.dataset.teamGroup==='players'&&b.dataset.teamSort==='scout_rating').onclick();
+ assert.deepEqual(teamIds('players'),[2,1]);
+ assert.deepEqual(teamIds('staff'),[3,4]);
+ assert.match(element('team-content').innerHTML,/aria-sort="descending"><button class="team-sort-button" type="button" data-team-group="players" data-team-sort="scout_rating"/);
+ teamButtons.find(b=>b.dataset.teamGroup==='players'&&b.dataset.teamSort==='scout_rating').onclick();
+ assert.deepEqual(teamIds('players'),[1,2]);
+ teamButtons.find(b=>b.dataset.teamGroup==='staff'&&b.dataset.teamSort==='name').onclick();
+ assert.deepEqual(teamIds('staff'),[4,3]);
+ assert.deepEqual(teamIds('players'),[1,2]);
+ teamButtons.find(b=>b.dataset.teamGroup==='staff'&&b.dataset.teamSort==='current_ability').onclick();
+ assert.deepEqual(teamIds('staff'),[3,4]);
+ teamButtons.find(b=>b.dataset.teamGroup==='staff'&&b.dataset.teamSort==='current_ability').onclick();
+ assert.deepEqual(teamIds('staff'),[4,3]);
+ teamButtons.find(b=>b.dataset.teamGroup==='players'&&b.dataset.teamSort==='position').onclick();
+ assert.deepEqual(teamIds('players'),[2,1]);
+ console.log('List UI passed: sorting, stale responses, flexible columns, and independent team table sorting.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

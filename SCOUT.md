@@ -98,6 +98,7 @@ Current features:
 - all 12 role/side position values and CM-style position labels
 - CA, PA, age, club, nation, wage, value, and job data
 - player/club search, club/team listing, position filtering
+- independently sortable player and staff tables in Open Team
 - attribute minimum filters, sorting, and pagination
 - player detail view and CSV export
 - all eight CM 01/02 personality traits

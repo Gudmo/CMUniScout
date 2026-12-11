@@ -213,7 +213,36 @@ async function staffDetail(id){
  $('detail-content').querySelector('.muted').textContent="CMUniScout attribute estimate; not the game's star rating. CA and reputation are not added separately. "+(x.rating_role_override?'Assessed for the selected role.':x.job==='unemployed'&&x.is_unemployed===1?'Shows the highest-rated football role.':'Shows the recorded club or national-team role rating.');
  $('detail').showModal();
 }
-async function openTeam(){const club=$('club').value;if(!club){alert('Select a club first.');return}const d=await fetch('/api/team?club='+encodeURIComponent(club)).then(r=>r.json());$('team-content').innerHTML=`<h2>${esc(club)}</h2><h3>Squad (${d.players.length})</h3><div class="table-wrap"><table><tbody>${d.players.map(x=>`<tr class="p" data-id="${x.id}"><td>${esc(x.name)}</td><td>${esc(x.position)}</td><td>CA ${x.current_ability}</td><td>PA ${x.potential_ability}</td><td>${Number(x.scout_rating).toFixed(2)}%</td></tr>`).join('')}</tbody></table></div><h3>Staff (${d.staff.length})</h3><div class="table-wrap"><table><tbody>${d.staff.map(x=>`<tr class="s" data-id="${x.id}"><td>${esc(x.name)}</td><td>${esc(x.job)}</td><td>CA ${x.current_ability}</td><td>PA ${x.potential_ability}</td></tr>`).join('')}</tbody></table></div>`;document.querySelectorAll('#team-content tr.p').forEach(r=>r.onclick=()=>playerDetail(r.dataset.id));document.querySelectorAll('#team-content tr.s').forEach(r=>r.onclick=()=>staffDetail(r.dataset.id));$('team-dialog').showModal()}
+const TEAM_COLUMNS={players:[['name','Player'],['position','Position'],['current_ability','CA'],['potential_ability','PA'],['scout_rating','Scout Rating']],staff:[['name','Staff'],['job','Job'],['current_ability','CA'],['potential_ability','PA']]};
+const TEAM_NUMERIC=new Set(['current_ability','potential_ability','scout_rating']);
+let teamView=null;
+function sortedTeamRows(group){
+ const rows=[...teamView[group]],sort=teamView.sort[group];
+ if(!sort)return rows;
+ return rows.sort((a,b)=>{const left=a[sort.key],right=b[sort.key];if(left==null)return right==null?0:1;if(right==null)return -1;const comparison=TEAM_NUMERIC.has(sort.key)?Number(left)-Number(right):String(left).localeCompare(String(right),undefined,{numeric:true,sensitivity:'base'});return (sort.dir==='asc'?comparison:-comparison)||String(a.name).localeCompare(String(b.name),undefined,{sensitivity:'base'})});
+}
+function teamTable(group){
+ const sort=teamView.sort[group],headers=TEAM_COLUMNS[group].map(([key,name])=>{const active=sort?.key===key,direction=active?sort.dir==='asc'?'ascending':'descending':'none',arrow=active?sort.dir==='asc'?' ▲':' ▼':'';return `<th scope="col" aria-sort="${direction}"><button class="team-sort-button" type="button" data-team-group="${group}" data-team-sort="${key}">${esc(name)}${arrow}</button></th>`}).join('');
+ const rows=sortedTeamRows(group).map(x=>group==='players'?`<tr class="p" data-id="${esc(x.id)}"><td>${esc(x.name)}</td><td>${esc(x.position)}</td><td>${esc(x.current_ability)}</td><td>${esc(x.potential_ability)}</td><td>${x.scout_rating==null?'—':Number(x.scout_rating).toFixed(2)+'%'}</td></tr>`:`<tr class="s" data-id="${esc(x.id)}"><td>${esc(x.name)}</td><td>${esc(label(x.job||'Unknown'))}</td><td>${esc(x.current_ability)}</td><td>${esc(x.potential_ability)}</td></tr>`).join('');
+ return `<div class="table-wrap"><table aria-label="${group==='players'?'Team players':'Team staff'}"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function renderTeam(){
+ $('team-content').innerHTML=`<h2>${esc(teamView.club)}</h2><h3>Squad (${teamView.players.length})</h3>${teamTable('players')}<h3>Staff (${teamView.staff.length})</h3>${teamTable('staff')}`;
+ document.querySelectorAll('#team-content button[data-team-sort]').forEach(button=>button.onclick=()=>sortTeam(button.dataset.teamGroup,button.dataset.teamSort));
+ document.querySelectorAll('#team-content tr.p').forEach(row=>row.onclick=()=>playerDetail(row.dataset.id));
+ document.querySelectorAll('#team-content tr.s').forEach(row=>row.onclick=()=>staffDetail(row.dataset.id));
+}
+function sortTeam(group,key){
+ const previous=teamView.sort[group];
+ teamView.sort[group]={key,dir:previous?.key===key?(previous.dir==='asc'?'desc':'asc'):(TEAM_NUMERIC.has(key)?'desc':'asc')};
+ renderTeam();
+}
+async function openTeam(){
+ const club=$('club').value;if(!club){alert('Select a club first.');return}
+ const data=await fetch('/api/team?club='+encodeURIComponent(club)).then(response=>response.json());
+ teamView={club,players:data.players,staff:data.staff,sort:{players:null,staff:null}};
+ renderTeam();$('team-dialog').showModal();
+}
 function setMode(mode){state.mode=mode;state.page=1;document.querySelector('header nav .active')?.classList.remove('active');$(mode==='staff'?'staff-mode':'player-mode')?.classList.add('active');document.querySelectorAll('.player-only').forEach(e=>e.hidden=mode==='staff');document.querySelectorAll('.staff-only').forEach(e=>e.hidden=mode!=='staff');$('q').placeholder=mode==='staff'?'Staff member or club':'Player or club';renderFields();load()}
 async function init(){
  const i=await fetch('/api/meta').then(r=>r.json());

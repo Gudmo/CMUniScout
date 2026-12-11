@@ -12,7 +12,7 @@ It imports saves into a fast local SQLite cache so player search, staff search, 
 - **Player training suggestions** — Each player profile shows copyable Fitness, Tactics, Shooting, Skills, and Goalkeeping intensities, chosen from role-weighted trainable gaps and workload safeguards. The suggestion does not predict CA growth.
 - **Interactive Position Pitch & Ratings** — Clickable pitch for conjunctive position search, exact CM Scout 2.00 role ratings (`GK`, `D`, `DM`, `M`, `AM`, `W`, `A`), position-adjusted estimates, and **Projected at PA** rating.
 - **Staff Search** — Search all 21 staff attributes and 8 personality traits, separate club & national-team employment checks, exclude retired staff, and rate candidates for any role with transparent attribute weights.
-- **Team View & CSV Export** — Inspect full club squads and staff lists, or export filtered player results to CSV.
+- **Team View & CSV Export** — Inspect club squads and staff lists with sortable columns, or export filtered player results to CSV.
 
 ## Quick Start (Windows)
 
