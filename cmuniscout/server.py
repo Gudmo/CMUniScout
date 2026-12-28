@@ -270,7 +270,7 @@ class ScoutHandler(BaseHTTPRequestHandler):
                 params = parse_qs(parsed.query)
                 club = params.get("club", [""])[0]
                 with connect(self.database_path) as db:
-                    rows = db.execute("SELECT id,name,age,position,current_ability,potential_ability,scout_rating,scout_role,market_value,wage FROM players WHERE club=? ORDER BY current_ability DESC,name", (club,)).fetchall()
+                    rows = db.execute("SELECT id,name,age,position,current_ability,potential_ability,scout_rating,potential_scout_rating,scout_role,market_value,wage FROM players WHERE club=? ORDER BY current_ability DESC,name", (club,)).fetchall()
                     staff = db.execute(f"SELECT id,name,job,current_ability,potential_ability,wage FROM staff WHERE club=? AND {ACTIVE_STAFF_SQL} ORDER BY job,name", (club,)).fetchall()
                     has_clubs = bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clubs'").fetchone())
                     club_row = db.execute("SELECT * FROM clubs WHERE name=? COLLATE NOCASE LIMIT 1", (club,)).fetchone() if has_clubs else None

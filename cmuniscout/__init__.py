@@ -1,3 +1,3 @@
 """CMUniScout: CM 01/02 and Boss 01/02 save scouting."""
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"

@@ -216,8 +216,8 @@ async function staffDetail(id){
  $('detail-content').querySelector('.muted').textContent="CMUniScout attribute estimate; not the game's star rating. CA and reputation are not added separately. "+(x.rating_role_override?'Assessed for the selected role.':x.job==='unemployed'&&x.is_unemployed===1?'Shows the highest-rated football role.':'Shows the recorded club or national-team role rating.');
  $('detail').querySelector('.dialog-body').scrollTop=0;$('detail').showModal();
 }
-const TEAM_COLUMNS={players:[['name','Player'],['position','Position'],['current_ability','CA'],['potential_ability','PA'],['scout_rating','Scout Rating']],staff:[['name','Staff'],['job','Job'],['current_ability','CA'],['potential_ability','PA']]};
-const TEAM_NUMERIC=new Set(['current_ability','potential_ability','scout_rating']);
+const TEAM_COLUMNS={players:[['name','Player'],['position','Position'],['current_ability','CA'],['potential_ability','PA'],['scout_rating','Scout Rating'],['potential_scout_rating','Projected at PA']],staff:[['name','Staff'],['job','Job'],['current_ability','CA'],['potential_ability','PA']]};
+const TEAM_NUMERIC=new Set(['current_ability','potential_ability','scout_rating','potential_scout_rating']);
 let teamView=null;
 function sortedTeamRows(group){
  const rows=[...teamView[group]],sort=teamView.sort[group];
@@ -226,7 +226,7 @@ function sortedTeamRows(group){
 }
 function teamTable(group){
  const sort=teamView.sort[group],headers=TEAM_COLUMNS[group].map(([key,name])=>{const active=sort?.key===key,direction=active?sort.dir==='asc'?'ascending':'descending':'none',arrow=active?sort.dir==='asc'?' ▲':' ▼':'';return `<th scope="col" aria-sort="${direction}"><button class="team-sort-button" type="button" data-team-group="${group}" data-team-sort="${key}">${esc(name)}${arrow}</button></th>`}).join('');
- const rows=sortedTeamRows(group).map(x=>group==='players'?`<tr class="p" data-id="${esc(x.id)}"><td>${esc(x.name)}</td><td>${esc(x.position)}</td><td>${esc(x.current_ability)}</td><td>${esc(x.potential_ability)}</td><td>${x.scout_rating==null?'—':Number(x.scout_rating).toFixed(2)+'%'}</td></tr>`:`<tr class="s" data-id="${esc(x.id)}"><td>${esc(x.name)}</td><td>${esc(label(x.job||'Unknown'))}</td><td>${esc(x.current_ability)}</td><td>${esc(x.potential_ability)}</td></tr>`).join('');
+ const rows=sortedTeamRows(group).map(x=>group==='players'?`<tr class="p" data-id="${esc(x.id)}"><td>${esc(x.name)}</td><td>${esc(x.position)}</td><td>${esc(x.current_ability)}</td><td>${esc(x.potential_ability)}</td><td>${x.scout_rating==null?'—':Number(x.scout_rating).toFixed(2)+'%'}</td><td>${x.potential_scout_rating==null?'—':Number(x.potential_scout_rating).toFixed(2)+'%'}</td></tr>`:`<tr class="s" data-id="${esc(x.id)}"><td>${esc(x.name)}</td><td>${esc(label(x.job||'Unknown'))}</td><td>${esc(x.current_ability)}</td><td>${esc(x.potential_ability)}</td></tr>`).join('');
  return `<div class="table-wrap"><table aria-label="${group==='players'?'Team players':'Team staff'}"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function clubOverviewMarkup(info,summary){
