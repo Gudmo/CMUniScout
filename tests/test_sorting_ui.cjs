@@ -49,7 +49,8 @@ async function main(){
  element('rate_role').value='scout';element('unemployed').checked=true;
  const staffParams=new URLSearchParams(vm.runInContext('params().toString()',context));
  assert.equal(staffParams.get('rate_role'),'scout');assert.equal(staffParams.get('unemployed'),'1');
- assert.equal(new URLSearchParams(vm.runInContext('params().toString()',context)).has('region'),false);
+ assert.equal(staffParams.get('region'),'UK & Ireland');assert.equal(staffParams.get('based_region'),'Scandinavia');
+ assert.equal(staffParams.has('contract_status'),false);
  const before=requests.length;
  await vm.runInContext('state.saveLoaded=false;load()',context);
  assert.equal(requests.length,before);

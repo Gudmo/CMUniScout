@@ -9,7 +9,7 @@ import struct
 from pathlib import Path
 from typing import Any
 
-from .database import finish, initialise, insert_metadata, insert_players, insert_staff
+from .database import finish, initialise, insert_clubs, insert_metadata, insert_players, insert_staff
 from .model import ATTRIBUTE_NAMES, PERSONALITY_NAMES, POSITION_NAMES, STAFF_ATTRIBUTE_NAMES, STAFF_JOB_NAMES, short_position
 from .nations import nation_name
 from .ratings import calculate_ratings
@@ -90,7 +90,72 @@ def _decode_blob(value: Any, expected: int) -> list[int]:
     return list(decoded)
 
 
+BOSS_JOB_ALIASES = {"unnamed_14": "player_staff"}
+
+# Anchor clubs with canonical 3.9.68 nation IDs in 44..183 (where 3.9.60
+# shifted IDs down by 1 because Taiwan was at 183 instead of Chinese Taipei at 43).
+_BOSS_NATION_ANCHORS = {
+    "Arsenal": 61,
+    "Liverpool": 61,
+    "Manchester United": 61,
+    "Chelsea": 61,
+    "Brentford": 61,
+    "AC Milan": 95,
+    "Juventus": 95,
+    "Ajax": 84,
+    "Real Madrid": 172,
+    "Barcelona": 172,
+    "Celtic": 161,
+}
+
+
+def _boss_nation_mapper(clubs: list[dict]):
+    """Detect whether a Boss save uses 3.9.60 (Taiwan=183) or 3.9.68 (Chinese Taipei=43) nation IDs."""
+    matches_3968 = 0
+    matches_3960 = 0
+    for club in clubs:
+        expected = _BOSS_NATION_ANCHORS.get(club.get("name"))
+        nation = club.get("nation")
+        if expected is not None and isinstance(nation, int):
+            if nation == expected:
+                matches_3968 += 1
+            elif nation == expected - 1:
+                matches_3960 += 1
+    if matches_3960 > matches_3968:
+        def remap(value):
+            if not isinstance(value, int):
+                return value
+            if value == 183:
+                return 43
+            if 43 <= value <= 182:
+                return value + 1
+            return value
+        return remap
+    return lambda value: value
+
+
+def _normalise_boss_job(value):
+    return BOSS_JOB_ALIASES.get(value, value)
+
+
+CLUB_STATUS_NAMES = {1: "Professional", 2: "Semi-Professional", 3: "Amateur"}
+
+
+def _person_name(person: dict | None) -> str:
+    if not isinstance(person, dict):
+        return ""
+    common = str(person.get("common") or "").strip()
+    if common:
+        return common
+    return " ".join(part for part in (str(person.get("first") or "").strip(), str(person.get("second") or "").strip()) if part)
+
+
 def load_boss(path: Path) -> tuple[dict, list[dict], list[dict]]:
+    metadata, rows, staff_rows, _ = load_boss_full(path)
+    return metadata, rows, staff_rows
+
+
+def load_boss_full(path: Path) -> tuple[dict, list[dict], list[dict], list[dict]]:
     with gzip.open(path, "rt", encoding="utf-8-sig") as stream:
         bundle = json.load(stream)
     if bundle.get("format") != "boss0102-save-bundle":
@@ -98,13 +163,14 @@ def load_boss(path: Path) -> tuple[dict, list[dict], list[dict]]:
     blocks = bundle["blocks"]
     division_names = boss_division_names(blocks)
     clubs = list(_entity_records(blocks, "clubs"))
+    map_nation = _boss_nation_mapper(clubs)
     people = list(_entity_records(blocks, "people"))
     people_by_id = {person.get("id"): person for person in people}
     club_names = {item["id"]: item.get("name", "") for item in clubs}
     club_reputations = {item["id"]: item.get("reputation") for item in clubs}
     club_divisions = {item["id"]: item.get("division") for item in clubs}
-    club_nations = {item["id"]: item.get("nation") for item in clubs}
-    national_teams = {item["id"]: nation_name(item.get("nation")) for item in _entity_records(blocks, "ntSides")}
+    club_nations = {item["id"]: map_nation(item.get("nation")) for item in clubs}
+    national_teams = {item["id"]: nation_name(map_nation(item.get("nation"))) for item in _entity_records(blocks, "ntSides")}
     game_year = 1970
     game_day = 0
     if isinstance(bundle.get("gameDate"), int):
@@ -140,6 +206,8 @@ def load_boss(path: Path) -> tuple[dict, list[dict], list[dict]]:
         if contract and end is None and isinstance(person.get("contract_end"), list) and len(person["contract_end"]) >= 2:
             end = cm_date(*person["contract_end"][:2])
         based_id = club_nations.get(person.get("club"))
+        nation_id = map_nation(person.get("nation"))
+        second_nation_id = map_nation(person.get("second_nation"))
         raw_squad = player.get("squad_number")
         row = {
             "source_id": person.get("id"),
@@ -149,11 +217,11 @@ def load_boss(path: Path) -> tuple[dict, list[dict], list[dict]]:
             "common_name": common,
             "club_id": person.get("club"),
             "club": club_names.get(person.get("club"), ""),
-            "nation_id": person.get("nation"),
-            "nation": nation_name(person.get("nation")),
+            "nation_id": nation_id,
+            "nation": nation_name(nation_id),
             "birth_year": birth_year,
             "age": game_year - birth_year - (1 if born and game_day < born[1] else 0) if isinstance(birth_year, int) else None,
-            "job": person.get("job"),
+            "job": _normalise_boss_job(person.get("job")),
             "position": short_position(positions),
             "current_ability": player.get("ca"),
             "potential_ability": player.get("pa"),
@@ -175,12 +243,12 @@ def load_boss(path: Path) -> tuple[dict, list[dict], list[dict]]:
             "contract_type": {1: "Monthly", 2: "Full Time"}.get(contract.get("type"), "None" if not contract else str(contract.get("type"))),
             "is_free_agent": 1 if person.get("club") is None else 0,
             "is_regen": int(person.get("regen") is True),
-            "second_nation": nation_name(person.get("second_nation")),
-            "nation_region": NATION_REGIONS.get(person.get("nation"), ""),
-            "second_nation_region": NATION_REGIONS.get(person.get("second_nation"), ""),
+            "second_nation": nation_name(second_nation_id),
+            "nation_region": NATION_REGIONS.get(nation_id, ""),
+            "second_nation_region": NATION_REGIONS.get(second_nation_id, ""),
             "based_nation": nation_name(based_id) if based_id is not None else "",
             "based_region": NATION_REGIONS.get(based_id, ""),
-            "is_eu": int(person.get("nation") in EU_ELIGIBLE or person.get("second_nation") in EU_ELIGIBLE),
+            "is_eu": int(nation_id in EU_ELIGIBLE or second_nation_id in EU_ELIGIBLE),
             "regen_source_id": person.get("from") if person.get("regen") is True else None,
             "regen_source_name": None,
         }
@@ -212,21 +280,97 @@ def load_boss(path: Path) -> tuple[dict, list[dict], list[dict]]:
         born = person.get("born") if isinstance(person.get("born"), list) else None
         birth_year = born[0] if born else person.get("birth_year")
         club_id = person.get("club")
+        nation_id = map_nation(person.get("nation"))
+        second_nation_id = map_nation(person.get("second_nation"))
+        based_id = club_nations.get(club_id)
         reputation = staff.get("reputation") or [None, None, None]
         row = {
             "source_id": person.get("id"), "name": common or " ".join(x for x in (first, second) if x),
             "club_id": club_id, "club": club_names.get(club_id, ""),
             "division": division_name(club_divisions.get(club_id), division_names),
             "division_id": club_divisions.get(club_id),
-            "nation_id": person.get("nation"), "nation": nation_name(person.get("nation")),
+            "nation_id": nation_id, "nation": nation_name(nation_id),
+            "second_nation": nation_name(second_nation_id),
+            "nation_region": NATION_REGIONS.get(nation_id, ""),
+            "second_nation_region": NATION_REGIONS.get(second_nation_id, ""),
+            "based_nation": nation_name(based_id) if based_id is not None else "",
+            "based_region": NATION_REGIONS.get(based_id, ""),
             "age": game_year - birth_year - (1 if born and game_day < born[1] else 0) if isinstance(birth_year, int) else None,
-            "job": person.get("job"), "current_ability": staff.get("ca"),
+            "job": _normalise_boss_job(person.get("job")), "current_ability": staff.get("ca"),
             "is_retired": int(person.get("retired") is not None and person.get("retired") is not False),
             "potential_ability": staff.get("pa"), "wage": person.get("wage"),
             "home_reputation": reputation[0], "current_reputation": reputation[1], "world_reputation": reputation[2],
         }
-        row.update(employment_fields(club_id, person.get("national_job"), national_teams.get(person.get("national_team"), "")))
+        row.update(employment_fields(club_id, _normalise_boss_job(person.get("national_job")), national_teams.get(person.get("national_team"), "")))
         row.update(personality); row.update(attrs); staff_rows.append(row)
+    stadiums_by_id = {item["id"]: item for item in _entity_records(blocks, "stadiums") if "id" in item}
+    finance_by_club = {item["club"]: item for item in _entity_records(blocks, "finance") if "club" in item}
+    board_by_club = {item["club"]: item for item in _entity_records(blocks, "board") if "club" in item}
+    club_rows = []
+    for club in clubs:
+        cid = club.get("id")
+        name = str(club.get("name") or "").strip()
+        if not name:
+            continue
+        nation_id = map_nation(club.get("nation"))
+        stadium = stadiums_by_id.get(club.get("stadium")) or {}
+        reserve_stadium = stadiums_by_id.get(club.get("reserve_stadium")) or {}
+        fin = finance_by_club.get(cid) or {}
+        brd = board_by_club.get(cid) or {}
+        att = club.get("attendance") if isinstance(club.get("attendance"), list) else []
+        own_ground = club.get("ownGround") if club.get("ownGround") is not None else club.get("own_stadium")
+        allowance = brd.get("allowance")
+        spend = brd.get("spend")
+        transfer_budget = round(allowance - (spend or 0)) if isinstance(allowance, (int, float)) else None
+        rivals = [club_names[rid] for rid in (club.get("rivals") or []) if rid in club_names and club_names[rid]]
+        fav_staff = [_person_name(people_by_id.get(pid)) for pid in (club.get("favourite_staff") or [])]
+        dis_staff = [_person_name(people_by_id.get(pid)) for pid in (club.get("disliked_staff") or [])]
+        club_rows.append({
+            "source_id": cid,
+            "name": name,
+            "short_name": str(club.get("short") or "").strip(),
+            "nation_id": nation_id,
+            "nation": nation_name(nation_id),
+            "division_id": club.get("division"),
+            "division": division_name(club.get("division"), division_names),
+            "last_division": division_name(club.get("last_division"), division_names),
+            "last_position": club.get("last_position") if isinstance(club.get("last_position"), int) and club.get("last_position") > 0 else None,
+            "reputation": club.get("reputation"),
+            "status": CLUB_STATUS_NAMES.get(club.get("status"), str(club.get("status") or "")),
+            "training": club.get("training"),
+            "plc": int(bool(club.get("plc"))),
+            "stadium_name": str(stadium.get("name") or "").strip(),
+            "stadium_capacity": stadium.get("capacity"),
+            "stadium_seating": stadium.get("seating"),
+            "stadium_expansion": stadium.get("expansion"),
+            "stadium_covered": int(bool(stadium.get("covered"))) if "covered" in stadium else None,
+            "stadium_undersoil_heating": int(bool(stadium.get("undersoil_heating"))) if "undersoil_heating" in stadium else None,
+            "own_stadium": int(bool(own_ground)) if own_ground is not None else None,
+            "reserve_stadium": str(reserve_stadium.get("name") or "").strip(),
+            "avg_attendance": att[0] if len(att) > 0 else None,
+            "min_attendance": att[1] if len(att) > 1 else None,
+            "max_attendance": att[2] if len(att) > 2 else None,
+            "cash": club.get("cash"),
+            "balance": round(fin["balance"]) if isinstance(fin.get("balance"), (int, float)) else club.get("cash"),
+            "season_start_balance": round(fin["start"]) if isinstance(fin.get("start"), (int, float)) else None,
+            "transfer_budget": transfer_budget,
+            "transfer_spend": round(spend) if isinstance(spend, (int, float)) else None,
+            "wage_bill": round(fin["wageBill"]) if isinstance(fin.get("wageBill"), (int, float)) else None,
+            "top_wage": round(fin["topWage"]) if isinstance(fin.get("topWage"), (int, float)) else None,
+            "wage_ceiling": round(fin["wageCeiling"]) if isinstance(fin.get("wageCeiling"), (int, float)) else None,
+            "instalments": round(fin["instalments"]) if isinstance(fin.get("instalments"), (int, float)) else None,
+            "tickets_sold": fin.get("ticketsSold"),
+            "board_confidence": brd.get("confidence"),
+            "supporters_confidence": brd.get("supporters"),
+            "players_confidence": brd.get("players"),
+            "staff_confidence": brd.get("staff"),
+            "chairman": _person_name(people_by_id.get(club.get("chairman"))),
+            "manager": _person_name(people_by_id.get(club.get("manager"))),
+            "assistant_manager": _person_name(people_by_id.get(club.get("assistant"))),
+            "rivals": ", ".join(rivals),
+            "favourite_staff": ", ".join(x for x in fav_staff if x),
+            "disliked_staff": ", ".join(x for x in dis_staff if x),
+        })
     metadata = {
         "source_format": "boss0102",
         "source_file": path.name,
@@ -238,7 +382,7 @@ def load_boss(path: Path) -> tuple[dict, list[dict], list[dict]]:
         "staff_count": len(staff_rows),
         "staff_retirement_flags": True,
     }
-    return metadata, rows, staff_rows
+    return metadata, rows, staff_rows, club_rows
 
 
 def _read_si_blocks(path: Path) -> tuple[int, int, dict[str, bytes]]:
@@ -386,6 +530,11 @@ def _contract_type_label(code: int | None) -> str:
 
 
 def load_cm0102(path: Path) -> tuple[dict, list[dict], list[dict]]:
+    metadata, rows, staff_rows, _ = load_cm0102_full(path)
+    return metadata, rows, staff_rows
+
+
+def load_cm0102_full(path: Path) -> tuple[dict, list[dict], list[dict], list[dict]]:
     container_type, version, blocks = _read_si_blocks(path)
     required = {"first_names.dat", "second_names.dat", "common_names.dat", "nation.dat", "club.dat", "club_comp.dat", "player.dat", "staff.dat", "contract.dat", "general.dat"}
     missing = required - blocks.keys()
@@ -400,11 +549,63 @@ def load_cm0102(path: Path) -> tuple[dict, list[dict], list[dict]]:
     nation_regions = {i: REGION_NAMES.get(item[118], "") for i, item in enumerate(nation_records)}
     eu_nations = {i for i, item in enumerate(nation_records) if item[127] == 2}
     divisions = [(_i32(item, 0), _text(item, 4, 51)) for item in _records(blocks["club_comp.dat"], 107)]
+    stadiums = []
+    if "stadium.dat" in blocks and len(blocks["stadium.dat"]) % 74 == 0:
+        for item in _records(blocks["stadium.dat"], 74):
+            stadiums.append({
+                "id": _i32(item, 0),
+                "name": _text(item, 4, 51),
+                "capacity": _i32(item, 60),
+                "seating": _i32(item, 64),
+                "expansion": _i32(item, 68),
+                "covered": int(bool(item[72])),
+                "undersoil_heating": int(bool(item[73])),
+            })
     clubs = []
+    club_rows = []
     for item in _records(blocks["club.dat"], 581):
         division_index = _i32(item, 87)
         division = divisions[division_index] if 0 <= division_index < len(divisions) else (None, "")
-        clubs.append((_i32(item, 0), _text(item, 4, 51), _u16(item, 128), division[0], division[1], _i32(item, 83)))
+        last_div_index = _i32(item, 91)
+        last_div = divisions[last_div_index] if 0 <= last_div_index < len(divisions) else (None, "")
+        nation_index = _i32(item, 83)
+        nation_entry = nations[nation_index] if 0 <= nation_index < len(nations) else (None, "")
+        stadium_index = _i32(item, 105)
+        stadium = stadiums[stadium_index] if 0 <= stadium_index < len(stadiums) else {}
+        res_stadium_index = _i32(item, 110)
+        res_stadium = stadiums[res_stadium_index] if 0 <= res_stadium_index < len(stadiums) else {}
+        club_name = _text(item, 4, 51)
+        clubs.append((_i32(item, 0), club_name, _u16(item, 128), division[0], division[1], nation_index))
+        if club_name:
+            cash = _i32(item, 101)
+            club_rows.append({
+                "source_id": _i32(item, 0),
+                "name": club_name,
+                "short_name": _text(item, 56, 26),
+                "nation_id": nation_entry[0],
+                "nation": nation_entry[1],
+                "division_id": division[0],
+                "division": division[1],
+                "last_division": last_div[1],
+                "last_position": item[95] or None,
+                "reputation": _u16(item, 128),
+                "status": CLUB_STATUS_NAMES.get(item[100], ""),
+                "training": item[127] or None,
+                "plc": int(bool(item[130])),
+                "stadium_name": stadium.get("name", ""),
+                "stadium_capacity": stadium.get("capacity"),
+                "stadium_seating": stadium.get("seating"),
+                "stadium_expansion": stadium.get("expansion"),
+                "stadium_covered": stadium.get("covered"),
+                "stadium_undersoil_heating": stadium.get("undersoil_heating"),
+                "own_stadium": int(bool(item[109])),
+                "reserve_stadium": res_stadium.get("name", ""),
+                "avg_attendance": _i32(item, 115),
+                "min_attendance": _i32(item, 119),
+                "max_attendance": _i32(item, 123),
+                "cash": cash,
+                "balance": cash,
+            })
 
     game_day, game_year, _ = struct.unpack_from("<HHi", blocks["general.dat"], 3944)
     raw_players = []
@@ -515,13 +716,20 @@ def load_cm0102(path: Path) -> tuple[dict, list[dict], list[dict]]:
         if data is None:
             continue
         first = lookup(first_names, _i32(item, 4), ""); second = lookup(second_names, _i32(item, 8), ""); common = lookup(common_names, _i32(item, 12), "")
-        nation = lookup(nations, _i32(item, 26), (None, "")); club = lookup(clubs, _i32(item, 57), (None, "", None, None, ""))
+        nation_index = _i32(item, 26); second_nation_index = _i32(item, 30)
+        nation = lookup(nations, nation_index, (None, "")); club = lookup(clubs, _i32(item, 57), (None, "", None, None, "", None))
         born_day, born_year, _ = struct.unpack_from("<HHi", item, 16)
         if not born_year: born_year = game_year - _u16(item, 24)
         row = {
             "source_id": _i32(item, 0), "name": common or " ".join(x for x in (first, second) if x),
             "club_id": club[0], "club": club[1], "division": club[4], "division_id": club[3],
-            "nation_id": nation[0], "nation": nation[1], "age": game_year - born_year - (1 if game_day < born_day else 0),
+            "nation_id": nation[0], "nation": nation[1],
+            "second_nation": lookup(nations, second_nation_index, (None, ""))[1],
+            "nation_region": nation_regions.get(nation_index, ""),
+            "second_nation_region": nation_regions.get(second_nation_index, ""),
+            "based_nation": lookup(nations, club[5], (None, ""))[1] if club[5] is not None else "",
+            "based_region": nation_regions.get(club[5], ""),
+            "age": game_year - born_year - (1 if game_day < born_day else 0),
             "job": STAFF_JOB_NAMES.get(item[61], f"job_{item[61]}"), "current_ability": data["ca"], "potential_ability": data["pa"], "wage": _i32(item, 78),
             "home_reputation": data["reputation"][0], "current_reputation": data["reputation"][1], "world_reputation": data["reputation"][2],
         }
@@ -534,7 +742,7 @@ def load_cm0102(path: Path) -> tuple[dict, list[dict], list[dict]]:
         "container_type": container_type, "container_version": version,
         "game_year": game_year, "game_day": game_day, "player_count": len(rows), "staff_count": len(staff_rows),
     }
-    return metadata, rows, staff_rows
+    return metadata, rows, staff_rows, club_rows
 
 
 def detect_format(path: Path) -> str:
@@ -551,7 +759,7 @@ def import_save(source: Path, output: Path) -> dict:
     source = source.resolve()
     output = output.resolve()
     source_format = detect_format(source)
-    metadata, rows, staff_rows = load_boss(source) if source_format == "boss0102" else load_cm0102(source)
+    metadata, rows, staff_rows, club_rows = load_boss_full(source) if source_format == "boss0102" else load_cm0102_full(source)
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(f".{output.name}.tmp")
     if temporary.exists():
@@ -564,6 +772,8 @@ def import_save(source: Path, output: Path) -> dict:
             insert_players(connection, rows[offset:offset + 5000])
         for offset in range(0, len(staff_rows), 5000):
             insert_staff(connection, staff_rows[offset:offset + 5000])
+        for offset in range(0, len(club_rows), 5000):
+            insert_clubs(connection, club_rows[offset:offset + 5000])
         finish(connection)
     finally:
         connection.close()

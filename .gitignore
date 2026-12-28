@@ -10,4 +10,8 @@ SaveGames/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+*.boss0102
+*.sav
 CMUniScout-v*.zip
+Brentford 2001.boss0102
+Liverpool 2002.boss0102

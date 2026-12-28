@@ -1,3 +1,23 @@
+CMUniScout 1.2.0 - 28 December 2026
+
+Changes since 1.1.2:
+- Expands Open Team with full club details: stadium capacity, seating, future
+  expansion capacity, attendance (average/min/max), training facilities,
+  finances (balance, transfer budget, wage bill, top wage, wage ceiling),
+  board/supporter confidence, key personnel, rivals, and squad summary stats.
+- Fixes Staff Search hiding player-only filters (free agents, Bosman, arranged
+  transfers, etc.) when switching modes.
+- Adds nationality region, based-in country, and based-in region filtering to
+  Staff Search.
+- Automatically detects 3.9.60 vs 3.9.68 Boss nation ID ordering (Taiwan at 183
+  vs Chinese Taipei at 43) so nationalities, regions, and EU flags are accurate
+  across all Boss saves.
+- Maps Boss job code "unnamed_14" to Player Staff.
+- Pins the title bar and close (×) button at the top of all overlay dialogs so
+  they stay visible while scrolling.
+
+---
+
 CMUniScout 1.1.2 - 11 December 2026
 
 Changes since 1.1.1:

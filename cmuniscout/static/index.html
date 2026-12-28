@@ -13,9 +13,9 @@
       <input id="q" placeholder="Player or club">
       <select id="club"><option value="">All clubs</option></select>
       <select id="nation"><option value="">All nationalities</option></select>
-      <select id="region" class="player-only" title="Matches either nationality, including dual nationals"><option value="">All nationality regions</option></select>
-      <select id="based_nation" class="player-only" title="Country of the player's club; free agents have no club location"><option value="">Based in any country</option></select>
-      <select id="based_region" class="player-only"><option value="">Based in any region</option></select>
+      <select id="region" title="Matches either nationality, including dual nationals"><option value="">All nationality regions</option></select>
+      <select id="based_nation" title="Country of the person's club; free agents and unemployed staff have no club location"><option value="">Based in any country</option></select>
+      <select id="based_region"><option value="">Based in any region</option></select>
       <label class="player-only" title="Game eligibility, including qualifying second nationality; uses CM01/02 rules, not current political EU membership"><input id="eu_national" type="checkbox"> EU National</label>
       <select id="division"><option value="">All divisions</option></select>
       <input id="position" class="player-only" placeholder="Position (e.g. D C)">
@@ -74,10 +74,10 @@
       <th data-sort="current_ability">CA</th><th data-sort="potential_ability">PA</th><th data-sort="scout_rating">Scout Rating</th><th data-sort="potential_scout_rating">Projected at PA</th><th data-sort="market_value">Value</th><th data-sort="wage">Wage</th>
     </tr></thead><tbody id="players"></tbody></table></div>
   </main>
-  <dialog id="detail"><button id="close" class="close">×</button><div id="detail-content"></div></dialog>
-  <dialog id="positions-dialog" class="positions-dialog"><button id="close-positions" class="close">×</button><div id="positions-content"></div></dialog>
-  <dialog id="team-dialog"><button id="close-team" class="close">×</button><div id="team-content"></div></dialog>
-  <dialog id="columns-dialog" aria-labelledby="columns-title"><button id="close-columns" class="close" type="button" aria-label="Close column chooser">×</button><h2 id="columns-title">Choose list columns</h2><p class="muted">Select any number of available columns. Player and staff choices are saved separately.</p><label class="column-search-label">Find a column<input id="column-search" type="search" placeholder="Search columns"></label><div class="column-actions"><button id="select-all-columns" class="secondary" type="button">Select all</button><button id="clear-columns" class="secondary" type="button">Name only</button><button id="reset-columns" class="secondary" type="button">Reset defaults</button></div><p id="column-count" class="muted"></p><div id="column-options" class="column-options"></div></dialog>
+  <dialog id="detail" aria-labelledby="detail-title"><div class="dialog-header"><h2 id="detail-title">Details</h2><button id="close" class="close" type="button" aria-label="Close">×</button></div><div class="dialog-body"><div id="detail-content"></div></div></dialog>
+  <dialog id="positions-dialog" class="positions-dialog" aria-labelledby="positions-title"><div class="dialog-header"><h2 id="positions-title">Positions</h2><button id="close-positions" class="close" type="button" aria-label="Close">×</button></div><div class="dialog-body"><div id="positions-content"></div></div></dialog>
+  <dialog id="team-dialog" aria-labelledby="team-title"><div class="dialog-header"><h2 id="team-title">Team</h2><button id="close-team" class="close" type="button" aria-label="Close">×</button></div><div class="dialog-body"><div id="team-content"></div></div></dialog>
+  <dialog id="columns-dialog" aria-labelledby="columns-title"><div class="dialog-header"><h2 id="columns-title">Choose list columns</h2><button id="close-columns" class="close" type="button" aria-label="Close column chooser">×</button></div><div class="dialog-body"><p class="muted">Select any number of available columns. Player and staff choices are saved separately.</p><label class="column-search-label">Find a column<input id="column-search" type="search" placeholder="Search columns"></label><div class="column-actions"><button id="select-all-columns" class="secondary" type="button">Select all</button><button id="clear-columns" class="secondary" type="button">Name only</button><button id="reset-columns" class="secondary" type="button">Reset defaults</button></div><p id="column-count" class="muted"></p><div id="column-options" class="column-options"></div></div></dialog>
   <script src="/app.js"></script>
 </body>
 </html>

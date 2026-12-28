@@ -84,12 +84,12 @@ const selectedRequirements=()=>[...new Set(PITCH_SPOTS.filter(s=>state.selectedS
 
 function params(){
  const p=new URLSearchParams({page:state.page,sort:state.sort,dir:state.dir});
- ['q','club','nation','division','ca_min','ca_max','pa_min','pa_max','age_min','age_max','wage_max','home_rep_min','home_rep_max','current_rep_min','current_rep_max','world_rep_min','world_rep_max'].forEach(id=>{if($(id).value)p.set(id,$(id).value)});
+ ['q','club','nation','region','based_nation','based_region','division','ca_min','ca_max','pa_min','pa_max','age_min','age_max','wage_max','home_rep_min','home_rep_max','current_rep_min','current_rep_max','world_rep_min','world_rep_max'].forEach(id=>{if($(id).value)p.set(id,$(id).value)});
  if(state.mode==='players'){
   ['position','contract_type','scout_min','contract_end_max','value_max'].forEach(id=>{if($(id).value)p.set(id,$(id).value)});
   if($('free_agent').checked)p.set('free_agent','1');
   if($('regen').checked)p.set('regen','1');
-  [...ADVANCED_SELECT_FIELDS,'value_min','wage_min','scout_max','club_rep_min','club_rep_max'].forEach(id=>{if($(id).value)p.set(id,$(id).value)});
+  [...ADVANCED_SELECT_FIELDS.filter(id=>!['region','based_nation','based_region'].includes(id)),'value_min','wage_min','scout_max','club_rep_min','club_rep_max'].forEach(id=>{if($(id).value)p.set(id,$(id).value)});
   ADVANCED_CHECK_FIELDS.forEach(id=>{if($(id).checked)p.set(id,'1')});
   selectedRequirements().forEach(v=>p.append('pos',v));
  }else{
@@ -180,16 +180,18 @@ function trainingMarkup(plan){
 async function playerDetail(id){
  const x=await fetch('/api/player/'+id).then(r=>r.json());
  const roles=Object.entries(state.roles).map(([r,n])=>`<button class="role-card ${x.scout_role===r?'best':''}" data-role="${r}"><span>${n}</span><strong>${Number(x['scout_'+r]).toFixed(2)}%</strong></button>`).join('');
- $('detail-content').innerHTML=`<div class="detail-title"><div><h2>${esc(x.name)}</h2><p>${esc(x.club)} · ${esc(x.division)} · ${esc(x.nation)} · Age ${esc(x.age)} · ${esc(x.position)}</p></div><button id="show-positions" type="button">Positions</button></div><div class="cards"><b>CA ${x.current_ability}</b><b>PA ${x.potential_ability}</b><b>Value ${Number(x.market_value||0).toLocaleString()}</b><b>Wage ${Number(x.wage||0).toLocaleString()}</b></div><div class="facts"><span>Squad # <b>${esc(x.squad_number)}</b></span><span>Morale <b>${esc(x.morale)}</b></span><span>Caps/Goals <b>${x.international_caps}/${x.international_goals}</b></span><span>Reputation H/C/W <b>${x.home_reputation}/${x.current_reputation}/${x.world_reputation}</b></span><span>Contract <b>${x.joined_year}–${x.contract_end_year}</b></span><span>Sale value <b>${x.sale_value==null?'Not stored':Number(x.sale_value).toLocaleString()}</b></span></div><h3>Scout ratings</h3><div class="role-grid">${roles}</div><p id="role-help" class="muted"></p>${trainingMarkup(x.training_recommendation)}<h3>Playing attributes</h3><div class="attribute-list">${visiblePlayerFields().map(a=>field(a,x)).join('')}</div><h3>Hidden attributes</h3><p class="muted">Underlying values not displayed numerically on the normal in-game player profile.</p><div class="attribute-list hidden-attributes">${hiddenPlayerFields().map(a=>field(a,x)).join('')}</div>`;
+ $('detail-title').textContent=x.name||'Player';
+ $('detail-content').innerHTML=`<div class="detail-title"><div><p>${esc(x.club)} · ${esc(x.division)} · ${esc(x.nation)} · Age ${esc(x.age)} · ${esc(x.position)}</p></div><button id="show-positions" type="button">Positions</button></div><div class="cards"><b>CA ${x.current_ability}</b><b>PA ${x.potential_ability}</b><b>Value ${Number(x.market_value||0).toLocaleString()}</b><b>Wage ${Number(x.wage||0).toLocaleString()}</b></div><div class="facts"><span>Squad # <b>${esc(x.squad_number)}</b></span><span>Morale <b>${esc(x.morale)}</b></span><span>Caps/Goals <b>${x.international_caps}/${x.international_goals}</b></span><span>Reputation H/C/W <b>${x.home_reputation}/${x.current_reputation}/${x.world_reputation}</b></span><span>Contract <b>${x.joined_year}–${x.contract_end_year}</b></span><span>Sale value <b>${x.sale_value==null?'Not stored':Number(x.sale_value).toLocaleString()}</b></span></div><h3>Scout ratings</h3><div class="role-grid">${roles}</div><p id="role-help" class="muted"></p>${trainingMarkup(x.training_recommendation)}<h3>Playing attributes</h3><div class="attribute-list">${visiblePlayerFields().map(a=>field(a,x)).join('')}</div><h3>Hidden attributes</h3><p class="muted">Underlying values not displayed numerically on the normal in-game player profile.</p><div class="attribute-list hidden-attributes">${hiddenPlayerFields().map(a=>field(a,x)).join('')}</div>`;
  if(x.is_regen===1){const original=x.regen_source_name?esc(x.regen_source_name):x.regen_source_id!=null?`ID ${esc(x.regen_source_id)} (name unavailable)`:'Not recorded';$('detail-content').querySelector('.facts').insertAdjacentHTML('beforeend',`<span>Regenerated player · Original player <b>${original}</b></span>`)}
  const availability=[x.transfer_listed===1?'Listed for transfer':'',x.loan_listed===1?'Listed for loan':'',x.transfer_arranged===1?'Transfer arranged':'',x.leaving_bosman===1?'Leaving on Bosman':''].filter(Boolean).join(' · ');
  $('detail-content').querySelector('.facts').insertAdjacentHTML('beforeend',`<span>Second nationality <b>${esc(x.second_nation||'—')}</b></span><span>Based <b>${esc(x.based_nation||'Unknown')}</b></span><span>EU eligible (game) <b>${x.is_eu==null?'Unknown':x.is_eu?'Yes':'No'}</b></span><span>Contract expires <b>${esc(x.contract_end_date||'Unknown')}</b></span><span>Squad status <b>${esc(x.squad_status||'Unknown')}</b></span>${availability?`<span>${esc(availability)}</span>`:''}${x.release_fee!=null?`<span>Release fee <b>${Number(x.release_fee).toLocaleString()}</b></span>`:''}`);
- document.querySelectorAll('.role-card').forEach(e=>e.onclick=()=>selectRole(e.dataset.role));$('show-positions').onclick=()=>showPlayerPositions(x);$('detail').showModal();selectRole(x.scout_role);
+ document.querySelectorAll('.role-card').forEach(e=>e.onclick=()=>selectRole(e.dataset.role));$('show-positions').onclick=()=>showPlayerPositions(x);$('detail').querySelector('.dialog-body').scrollTop=0;$('detail').showModal();selectRole(x.scout_role);
 }
 
 function showPlayerPositions(player){
  const ranked=[...PITCH_SPOTS].sort((a,b)=>adjustedRating(player,b)-adjustedRating(player,a));
- $('positions-content').innerHTML=`<h2>${esc(player.name)} — Positions</h2><p class="muted">Select a pitch point for the current position rating, current rating at natural proficiency, PA projection, source values, and key attributes.</p>${pitchMarkup({player})}<div class="position-legend"><span class="natural">Natural 20</span><span class="accomplished">Accomplished 15–19</span><span class="competent">Competent 10–14</span><span class="unconvincing">Unconvincing 5–9</span><span class="awkward">Awkward 1–4</span></div><div id="position-summary"></div>`;
+ $('positions-title').textContent=`${player.name} — Positions`;
+ $('positions-content').innerHTML=`<p class="muted">Select a pitch point for the current position rating, current rating at natural proficiency, PA projection, source values, and key attributes.</p>${pitchMarkup({player})}<div class="position-legend"><span class="natural">Natural 20</span><span class="accomplished">Accomplished 15–19</span><span class="competent">Competent 10–14</span><span class="unconvincing">Unconvincing 5–9</span><span class="awkward">Awkward 1–4</span></div><div id="position-summary"></div>`;
  const choose=spot=>{
   document.querySelectorAll('#positions-content .pitch-spot').forEach(b=>b.classList.toggle('focused',b.dataset.spot===spot.key));
   const prof=proficiency(player,spot),base=Number(player[`scout_${spot.role}`]||0),maximum=Number(player[`potential_scout_${spot.role}`]||base),adjustment=positionAdjustment(player,spot),effective=adjustedRating(player,spot);
@@ -199,7 +201,7 @@ function showPlayerPositions(player){
   const modifierText=adjustment.special?'Goalkeeper/outfield transition: fixed special-case penalty.':`Base transition ${adjustment.basePenalty.toFixed(1)}%; adjusted by target familiarity ${prof}/20 and Versatility ${adjustment.versatility}/20.`;
   $('position-summary').innerHTML=`<div class="position-summary-head"><div><h3>${spot.name} ${stars(prof)}</h3><p><strong>${prof}/20 — ${positionLevelLabel(prof)}</strong></p></div><div class="position-rating effective"><span>Current Position Rating</span><strong>${effective.toFixed(2)}%</strong><small>Includes ${adjustment.penalty.toFixed(2)}% position penalty</small></div><div class="position-rating potential"><span>Current at Natural Position</span><strong>${base.toFixed(2)}%</strong><small>At position proficiency 20<br>Projected at PA ${player.potential_ability}: <b>${maximum.toFixed(2)}%</b></small></div></div><p class="rating-note">Best positional route: <strong>${route}</strong>. ${modifierText} Final penalty: <strong>${adjustment.penalty.toFixed(2)}%</strong>; rating retained: <strong>${retained.toFixed(2)}%</strong>. The first player overlay retains the current raw CM Scout role ratings. The PA projection assumes CA reaches PA; it estimates CA-dependent attribute changes while keeping current direct attributes, personality and positions.</p><div class="facts">${components}</div><h4>Key attributes for the current scout formula</h4><div class="attribute-list position-attributes">${attrs}</div>`;
  };
- document.querySelectorAll('#positions-content .pitch-spot').forEach(b=>b.onclick=()=>choose(PITCH_SPOTS.find(s=>s.key===b.dataset.spot)));choose(ranked[0]);$('positions-dialog').showModal();
+ document.querySelectorAll('#positions-content .pitch-spot').forEach(b=>b.onclick=()=>choose(PITCH_SPOTS.find(s=>s.key===b.dataset.spot)));choose(ranked[0]);$('positions-dialog').querySelector('.dialog-body').scrollTop=0;$('positions-dialog').showModal();
 }
 
 async function staffDetail(id){
@@ -207,11 +209,12 @@ async function staffDetail(id){
  const x=await fetch('/api/staff/'+id+(role?'?rate_role='+encodeURIComponent(role):'')).then(r=>r.json());
  const weights=Object.entries(x.job_rating_weights||{}),total=weights.reduce((sum,[,weight])=>sum+weight,0);
  const breakdown=weights.map(([key,weight])=>`<div><span>${esc(label(key))} (${(100*weight/total).toFixed(1)}%)</span><em>×${weight}</em>${attributeValue(key,x[key])}</div>`).join('');
- $('detail-content').innerHTML=`<h2>${esc(x.name)}</h2><p>${esc(label(x.job||'unemployed'))} · ${esc(x.club||'Unemployed')} · ${esc(x.nation)} · Age ${esc(x.age)}</p><div class="cards"><b>Job Rating ${x.job_rating==null?'Unavailable':Number(x.job_rating).toFixed(2)+'%'}</b><b>CA ${x.current_ability}</b><b>PA ${x.potential_ability}</b><b>Wage ${Number(x.wage||0).toLocaleString()}</b><b>Reputation H/C/W ${x.home_reputation}/${x.current_reputation}/${x.world_reputation}</b></div><h3>Job Rating${x.job_rating_role?' — '+esc(label(x.job_rating_role)):''}</h3><p class="muted">CMUniScout estimate: weighted attributes divided by 20, expressed as a percentage. This is not the game's star rating. CA and reputation are not added separately.${x.job==='unemployed'?' Shows the highest-rated football role.':''}</p>${breakdown?`<div class="attribute-list">${breakdown}</div>`:'<p>No rating is available for this job or its required attributes.</p>'}<h3>Personality</h3><div class="attribute-list">${state.personality.map(a=>field(a,x)).join('')}</div><h3>Staff attributes</h3><div class="attribute-list">${state.staffAttributes.map(a=>field(a,x)).join('')}</div>`;
+ $('detail-title').textContent=x.name||'Staff';
+ $('detail-content').innerHTML=`<p>${esc(label(x.job||'unemployed'))} · ${esc(x.club||'Unemployed')} · ${esc(x.nation)} · Age ${esc(x.age)}</p><div class="cards"><b>Job Rating ${x.job_rating==null?'Unavailable':Number(x.job_rating).toFixed(2)+'%'}</b><b>CA ${x.current_ability}</b><b>PA ${x.potential_ability}</b><b>Wage ${Number(x.wage||0).toLocaleString()}</b><b>Reputation H/C/W ${x.home_reputation}/${x.current_reputation}/${x.world_reputation}</b></div><h3>Job Rating${x.job_rating_role?' — '+esc(label(x.job_rating_role)):''}</h3><p class="muted">CMUniScout estimate: weighted attributes divided by 20, expressed as a percentage. This is not the game's star rating. CA and reputation are not added separately.${x.job==='unemployed'?' Shows the highest-rated football role.':''}</p>${breakdown?`<div class="attribute-list">${breakdown}</div>`:'<p>No rating is available for this job or its required attributes.</p>'}<h3>Personality</h3><div class="attribute-list">${state.personality.map(a=>field(a,x)).join('')}</div><h3>Staff attributes</h3><div class="attribute-list">${state.staffAttributes.map(a=>field(a,x)).join('')}</div>`;
  const employers=[x.club,x.national_team?`${x.national_team} (National team — ${label(x.national_job)})`:''].filter(Boolean).join(' / ')||(x.is_unemployed===1?'Unemployed':'Employment unknown');
  $('detail-content').querySelector('p').textContent=`Recorded club role: ${x.job==='unemployed'?'None':label(x.job||'Unknown')} · ${employers} · ${x.nation||''} · Age ${x.age??'Unknown'}`;
  $('detail-content').querySelector('.muted').textContent="CMUniScout attribute estimate; not the game's star rating. CA and reputation are not added separately. "+(x.rating_role_override?'Assessed for the selected role.':x.job==='unemployed'&&x.is_unemployed===1?'Shows the highest-rated football role.':'Shows the recorded club or national-team role rating.');
- $('detail').showModal();
+ $('detail').querySelector('.dialog-body').scrollTop=0;$('detail').showModal();
 }
 const TEAM_COLUMNS={players:[['name','Player'],['position','Position'],['current_ability','CA'],['potential_ability','PA'],['scout_rating','Scout Rating']],staff:[['name','Staff'],['job','Job'],['current_ability','CA'],['potential_ability','PA']]};
 const TEAM_NUMERIC=new Set(['current_ability','potential_ability','scout_rating']);
@@ -226,8 +229,64 @@ function teamTable(group){
  const rows=sortedTeamRows(group).map(x=>group==='players'?`<tr class="p" data-id="${esc(x.id)}"><td>${esc(x.name)}</td><td>${esc(x.position)}</td><td>${esc(x.current_ability)}</td><td>${esc(x.potential_ability)}</td><td>${x.scout_rating==null?'—':Number(x.scout_rating).toFixed(2)+'%'}</td></tr>`:`<tr class="s" data-id="${esc(x.id)}"><td>${esc(x.name)}</td><td>${esc(label(x.job||'Unknown'))}</td><td>${esc(x.current_ability)}</td><td>${esc(x.potential_ability)}</td></tr>`).join('');
  return `<div class="table-wrap"><table aria-label="${group==='players'?'Team players':'Team staff'}"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
+function clubOverviewMarkup(info,summary){
+ const fmt=v=>v==null?'—':Number(v).toLocaleString();
+ const yn=v=>v==null?'Unknown':v?'Yes':'No';
+ const pct=v=>v==null?'—':(Number(v)/100).toFixed(1)+'%';
+ const sq=summary||{};
+ if(!info){
+  return `<p class="muted">Reopen the save with Open Save Game to load full club, stadium, attendance, and finance details.</p><div class="cards"><b>Squad Value ${fmt(sq.squad_value)}</b><b>Player Wages ${fmt(sq.player_wages)}</b><b>Avg CA / PA ${sq.avg_ca??'—'} / ${sq.avg_pa??'—'}</b><b>Avg Age ${sq.avg_age??'—'}</b></div>`;
+ }
+ const subtitle=[info.nation,info.division,info.status,info.last_position?`Last season: #${info.last_position}${info.last_division?' ('+info.last_division+')':''}`:''].filter(Boolean).join(' · ');
+ const extraSeats=info.stadium_expansion&&info.stadium_capacity&&info.stadium_expansion>info.stadium_capacity?` (+${(info.stadium_expansion-info.stadium_capacity).toLocaleString()} expandable)`:'';
+ const facts=(items)=>items.filter(([,v])=>v!==null&&v!==undefined&&v!=='').map(([k,v])=>`<span>${esc(k)} <b>${v}</b></span>`).join('');
+ const stadiumFacts=facts([
+  ['Stadium',esc(info.stadium_name||'Unknown')],
+  ['Capacity',fmt(info.stadium_capacity)],
+  ['Seating',fmt(info.stadium_seating)],
+  ['Expansion Capacity',info.stadium_expansion!=null?fmt(info.stadium_expansion)+esc(extraSeats):'—'],
+  ['Owns Stadium',yn(info.own_stadium)],
+  ['Covered',yn(info.stadium_covered)],
+  ['Undersoil Heating',yn(info.stadium_undersoil_heating)],
+  ['Reserve Stadium',info.reserve_stadium?esc(info.reserve_stadium):null],
+  ['Avg Attendance',fmt(info.avg_attendance)],
+  ['Min Attendance',fmt(info.min_attendance)],
+  ['Max Attendance',fmt(info.max_attendance)],
+  ['Training Facilities',info.training!=null?attributeValue('training',info.training)+'/20':'—']
+ ]);
+ const financeFacts=facts([
+  ['Balance',fmt(info.balance)],
+  ['Club Cash',info.cash!=null&&info.cash!==info.balance?fmt(info.cash):null],
+  ['Season Start Balance',info.season_start_balance!=null?fmt(info.season_start_balance):null],
+  ['Transfer Budget',info.transfer_budget!=null?fmt(info.transfer_budget):null],
+  ['Transfer Spend',info.transfer_spend!=null?fmt(info.transfer_spend):null],
+  ['Weekly Wage Bill',info.wage_bill!=null?fmt(info.wage_bill):fmt(sq.player_wages)],
+  ['Top Wage',info.top_wage!=null?fmt(info.top_wage):null],
+  ['Wage Ceiling',info.wage_ceiling!=null?fmt(info.wage_ceiling):null],
+  ['Instalments',info.instalments!=null?fmt(info.instalments):null],
+  ['Season Tickets Sold',info.tickets_sold!=null?fmt(info.tickets_sold):null],
+  ['PLC',yn(info.plc)],
+  ['Squad Value',fmt(sq.squad_value)],
+  ['Avg CA / PA',`${sq.avg_ca??'—'} / ${sq.avg_pa??'—'}`],
+  ['Avg Age',sq.avg_age??'—']
+ ]);
+ const boardFacts=facts([
+  ['Board Confidence',info.board_confidence!=null?pct(info.board_confidence):null],
+  ['Supporters',info.supporters_confidence!=null?pct(info.supporters_confidence):null],
+  ['Players',info.players_confidence!=null?pct(info.players_confidence):null],
+  ['Staff',info.staff_confidence!=null?pct(info.staff_confidence):null],
+  ['Chairman',info.chairman?esc(info.chairman):null],
+  ['Manager',info.manager?esc(info.manager):null],
+  ['Assistant',info.assistant_manager?esc(info.assistant_manager):null],
+  ['Rivals',info.rivals?esc(info.rivals):null],
+  ['Favourite Personnel',info.favourite_staff?esc(info.favourite_staff):null],
+  ['Disliked Personnel',info.disliked_staff?esc(info.disliked_staff):null]
+ ]);
+ return `<p class="muted">${esc(subtitle)}</p><div class="cards"><b>Reputation ${fmt(info.reputation)}</b><b>Balance ${fmt(info.balance)}</b><b>Transfer Budget ${fmt(info.transfer_budget)}</b><b>Wage Bill ${fmt(info.wage_bill??sq.player_wages)}</b></div><h3>Stadium &amp; Attendance</h3><div class="facts">${stadiumFacts}</div><h3>Finances &amp; Squad</h3><div class="facts">${financeFacts}</div>${boardFacts?`<h3>Board &amp; Club Info</h3><div class="facts">${boardFacts}</div>`:''}`;
+}
 function renderTeam(){
- $('team-content').innerHTML=`<h2>${esc(teamView.club)}</h2><h3>Squad (${teamView.players.length})</h3>${teamTable('players')}<h3>Staff (${teamView.staff.length})</h3>${teamTable('staff')}`;
+ $('team-title').textContent=teamView.club||'Team';
+ $('team-content').innerHTML=`${clubOverviewMarkup(teamView.clubInfo,teamView.summary)}<h3>Squad (${teamView.players.length})</h3>${teamTable('players')}<h3>Staff (${teamView.staff.length})</h3>${teamTable('staff')}`;
  document.querySelectorAll('#team-content button[data-team-sort]').forEach(button=>button.onclick=()=>sortTeam(button.dataset.teamGroup,button.dataset.teamSort));
  document.querySelectorAll('#team-content tr.p').forEach(row=>row.onclick=()=>playerDetail(row.dataset.id));
  document.querySelectorAll('#team-content tr.s').forEach(row=>row.onclick=()=>staffDetail(row.dataset.id));
@@ -240,8 +299,8 @@ function sortTeam(group,key){
 async function openTeam(){
  const club=$('club').value;if(!club){alert('Select a club first.');return}
  const data=await fetch('/api/team?club='+encodeURIComponent(club)).then(response=>response.json());
- teamView={club,players:data.players,staff:data.staff,sort:{players:null,staff:null}};
- renderTeam();$('team-dialog').showModal();
+ teamView={club,clubInfo:data.club_info||null,summary:data.summary||{},players:data.players,staff:data.staff,sort:{players:null,staff:null}};
+ renderTeam();$('team-dialog').querySelector('.dialog-body').scrollTop=0;$('team-dialog').showModal();
 }
 function setMode(mode){state.mode=mode;state.page=1;document.querySelector('header nav .active')?.classList.remove('active');$(mode==='staff'?'staff-mode':'player-mode')?.classList.add('active');document.querySelectorAll('.player-only').forEach(e=>e.hidden=mode==='staff');document.querySelectorAll('.staff-only').forEach(e=>e.hidden=mode!=='staff');$('q').placeholder=mode==='staff'?'Staff member or club':'Player or club';renderFields();load()}
 async function init(){

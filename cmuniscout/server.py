@@ -38,14 +38,14 @@ SORTABLE = {
 # Boss retains the old job after career retirement. Announced future retirement
 # ('retiring') alone must not hide staff who are still working.
 ACTIVE_STAFF_SQL = "COALESCE(is_retired, 0) = 0 AND LOWER(COALESCE(job, '')) NOT LIKE 'retired%'"
-STAFF_SORTABLE = {"name", "club", "employer", "nation", "age", "job", "current_ability", "potential_ability", "job_rating"}
+STAFF_SORTABLE = {"name", "club", "employer", "nation", "based_nation", "based_region", "nation_region", "age", "job", "current_ability", "potential_ability", "job_rating"}
 
 
 def sort_order(params, allowed, default):
     field = params.get("sort", [default])[0]
     field = field if field in allowed else default
     direction = "ASC" if params.get("dir", ["desc"])[0].lower() == "asc" else "DESC"
-    collation = " COLLATE NOCASE" if field in {"name", "club", "employer", "nation", "division", "position", "job"} else ""
+    collation = " COLLATE NOCASE" if field in {"name", "club", "employer", "nation", "based_nation", "based_region", "nation_region", "division", "position", "job"} else ""
     return f'"{field}"{collation} {direction} NULLS LAST, name COLLATE NOCASE, id'
 
 
@@ -77,7 +77,7 @@ def refresh_staff_ratings(database: Path) -> None:
 
     with connect(database) as db:
         columns = {row[1] for row in db.execute("PRAGMA table_info(staff)")}
-        for name, kind in (("job_rating", "REAL"), ("job_rating_role", "TEXT"), ("is_retired", "INTEGER"), ("national_team", "TEXT"), ("national_job", "TEXT"), ("is_unemployed", "INTEGER"), ("division_id", "INTEGER")):
+        for name, kind in (("job_rating", "REAL"), ("job_rating_role", "TEXT"), ("is_retired", "INTEGER"), ("national_team", "TEXT"), ("national_job", "TEXT"), ("is_unemployed", "INTEGER"), ("division_id", "INTEGER"), ("second_nation", "TEXT"), ("nation_region", "TEXT"), ("second_nation_region", "TEXT"), ("based_nation", "TEXT"), ("based_region", "TEXT")):
             if name not in columns:
                 db.execute(f'ALTER TABLE staff ADD COLUMN "{name}" {kind}')
         updates = []
@@ -227,13 +227,13 @@ class ScoutHandler(BaseHTTPRequestHandler):
                 with connect(self.database_path) as db:
                     metadata = {row["key"]: json.loads(row["value_json"]) for row in db.execute("SELECT * FROM metadata")}
                     clubs = [row[0] for row in db.execute("SELECT DISTINCT club FROM players WHERE club <> '' ORDER BY club COLLATE NOCASE")]
-                    nations = [row[0] for row in db.execute("SELECT nation FROM players WHERE nation <> '' UNION SELECT second_nation FROM players WHERE second_nation <> '' ORDER BY 1 COLLATE NOCASE")]
+                    nations = [row[0] for row in db.execute("SELECT nation FROM players WHERE nation <> '' UNION SELECT second_nation FROM players WHERE second_nation <> '' UNION SELECT nation FROM staff WHERE nation <> '' UNION SELECT second_nation FROM staff WHERE second_nation <> '' ORDER BY 1 COLLATE NOCASE")]
                     divisions = [row[0] for row in db.execute("SELECT division FROM players WHERE division <> '' UNION SELECT division FROM staff WHERE division <> '' ORDER BY 1 COLLATE NOCASE")]
                     jobs = [row[0] for row in db.execute(f"SELECT DISTINCT job FROM staff WHERE job NOT IN ('', 'unemployed') AND {ACTIVE_STAFF_SQL} ORDER BY job")]
                     metadata["staff_employment_ready"] = not bool(db.execute("SELECT 1 FROM staff WHERE is_unemployed IS NULL LIMIT 1").fetchone())
                     metadata["regen_detection_available"] = bool(db.execute("SELECT 1 FROM players WHERE is_regen IS NOT NULL LIMIT 1").fetchone())
                     metadata["advanced_search_ready"] = bool(db.execute("SELECT 1 FROM players WHERE is_eu IS NOT NULL LIMIT 1").fetchone())
-                    based_nations = [row[0] for row in db.execute("SELECT DISTINCT based_nation FROM players WHERE based_nation <> '' ORDER BY based_nation")]
+                    based_nations = [row[0] for row in db.execute("SELECT based_nation FROM players WHERE based_nation <> '' UNION SELECT based_nation FROM staff WHERE based_nation <> '' ORDER BY 1 COLLATE NOCASE")]
                     squad_statuses = [row[0] for row in db.execute("SELECT DISTINCT squad_status FROM players WHERE squad_status <> '' ORDER BY squad_status")]
                     contract_types = [row[0] for row in db.execute("SELECT DISTINCT contract_type FROM players WHERE contract_type <> '' ORDER BY contract_type")]
                     player_columns = [row[1] for row in db.execute("PRAGMA table_info(players)") if row[1] != "id"]
@@ -270,9 +270,24 @@ class ScoutHandler(BaseHTTPRequestHandler):
                 params = parse_qs(parsed.query)
                 club = params.get("club", [""])[0]
                 with connect(self.database_path) as db:
-                    rows = db.execute("SELECT id,name,age,position,current_ability,potential_ability,scout_rating,scout_role FROM players WHERE club=? ORDER BY current_ability DESC,name", (club,)).fetchall()
-                    staff = db.execute(f"SELECT id,name,job,current_ability,potential_ability FROM staff WHERE club=? AND {ACTIVE_STAFF_SQL} ORDER BY job,name", (club,)).fetchall()
-                return self.send_json({"club": club, "players": [dict(row) for row in rows], "staff": [dict(row) for row in staff]})
+                    rows = db.execute("SELECT id,name,age,position,current_ability,potential_ability,scout_rating,scout_role,market_value,wage FROM players WHERE club=? ORDER BY current_ability DESC,name", (club,)).fetchall()
+                    staff = db.execute(f"SELECT id,name,job,current_ability,potential_ability,wage FROM staff WHERE club=? AND {ACTIVE_STAFF_SQL} ORDER BY job,name", (club,)).fetchall()
+                    has_clubs = bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clubs'").fetchone())
+                    club_row = db.execute("SELECT * FROM clubs WHERE name=? COLLATE NOCASE LIMIT 1", (club,)).fetchone() if has_clubs else None
+                player_list = [dict(row) for row in rows]
+                staff_list = [dict(row) for row in staff]
+                cas = [r["current_ability"] for r in player_list if r.get("current_ability") is not None]
+                pas = [r["potential_ability"] for r in player_list if r.get("potential_ability") is not None]
+                ages = [r["age"] for r in player_list if r.get("age") is not None]
+                summary = {
+                    "squad_value": sum(r.get("market_value") or 0 for r in player_list),
+                    "player_wages": sum(r.get("wage") or 0 for r in player_list),
+                    "staff_wages": sum(r.get("wage") or 0 for r in staff_list),
+                    "avg_ca": round(sum(cas) / len(cas), 1) if cas else None,
+                    "avg_pa": round(sum(pas) / len(pas), 1) if pas else None,
+                    "avg_age": round(sum(ages) / len(ages), 1) if ages else None,
+                }
+                return self.send_json({"club": club, "club_info": dict(club_row) if club_row else None, "summary": summary, "players": player_list, "staff": staff_list})
             name = "index.html" if parsed.path == "/" else parsed.path.lstrip("/")
             if name not in {"index.html", "app.js", "style.css"}:
                 return self.send_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
@@ -338,11 +353,17 @@ class ScoutHandler(BaseHTTPRequestHandler):
 
     def staff(self, params):
         clauses, values = [ACTIVE_STAFF_SQL], []
-        for field in ("club", "nation", "division", "job"):
+        for field in ("club", "division", "job", "based_nation", "based_region"):
             value = params.get(field, [""])[0].strip()
             if field == "job" and value == "unemployed":
                 continue  # Legacy URL: employment is handled independently below.
             if value: clauses.append(f'"{field}" = ?'); values.append(value)
+        nation = params.get("nation", [""])[0].strip()
+        if nation:
+            clauses.append("(nation = ? OR second_nation = ?)"); values.extend([nation, nation])
+        region = params.get("region", [""])[0].strip()
+        if region:
+            clauses.append("(nation_region = ? OR second_nation_region = ?)"); values.extend([region, region])
         text = params.get("q", [""])[0].strip()
         if text: clauses.append("(name LIKE ? OR club LIKE ?)"); values.extend([f"{text}%", f"{text}%"])
         if params.get("unemployed", [""])[0] == "1" or params.get("job", [""])[0] == "unemployed":

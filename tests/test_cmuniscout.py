@@ -252,6 +252,109 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(nation_name(139), "Norway")
         self.assertEqual(nation_name(207), "Wales")
 
+    def test_boss_3960_nation_remap_and_unnamed_14_job(self):
+        clubs = {"1": {"id": 1, "name": "Arsenal", "nation": 60}, "2": {"id": 2, "name": "AC Milan", "nation": 94}}
+        people = {
+            "1": {"id": 1, "first": "Alex", "second": "Ferguson", "nation": 160, "job": "manager", "club": 1, "staff": {}},
+            "2": {"id": 2, "first": "Gheorghe", "second": "Mihali", "nation": 153, "job": "unnamed_14", "club": 2, "staff": {}},
+            "3": {"id": 3, "first": "Taipei", "second": "Player", "nation": 183, "job": "player", "club": 1, "player": {}},
+        }
+        bundle = {
+            "format": "boss0102-save-bundle",
+            "blocks": {
+                'e:["clubs"]:0': [1, json.dumps(clubs)],
+                'e:["people"]:0': [1, json.dumps(people)],
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "legacy3960.boss0102"
+            with gzip.open(source, "wt", encoding="utf-8") as stream:
+                json.dump(bundle, stream)
+            _, players, staff = load_boss(source)
+        by_name = {row["name"]: row for row in staff}
+        self.assertEqual(by_name["Alex Ferguson"]["nation"], "Scotland")
+        self.assertEqual(by_name["Alex Ferguson"]["nation_region"], "UK & Ireland")
+        self.assertEqual(by_name["Alex Ferguson"]["based_nation"], "England")
+        self.assertEqual(by_name["Alex Ferguson"]["based_region"], "UK & Ireland")
+        self.assertEqual(by_name["Gheorghe Mihali"]["nation"], "Romania")
+        self.assertEqual(by_name["Gheorghe Mihali"]["based_nation"], "Italy")
+        self.assertEqual(by_name["Gheorghe Mihali"]["based_region"], "West Europe")
+        self.assertEqual(by_name["Gheorghe Mihali"]["job"], "player_staff")
+        self.assertEqual(players[0]["nation"], "Chinese Taipei")
+        self.assertEqual(players[0]["based_nation"], "England")
+
+    def test_staff_search_filters_by_region_and_based_region(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "staff_regions.sqlite"
+            with connect(database) as db:
+                initialise(db)
+                insert_staff(db, [
+                    {"name": "English in Italy", "job": "coach", "nation": "England", "nation_region": "UK & Ireland", "based_nation": "Italy", "based_region": "South Europe"},
+                    {"name": "Italian in England", "job": "scout", "nation": "Italy", "nation_region": "South Europe", "based_nation": "England", "based_region": "UK & Ireland"},
+                ])
+            handler = object.__new__(ScoutHandler)
+            handler.database_path = database
+            results = []
+            handler.send_json = results.append
+            handler.staff({"based_region": ["South Europe"]})
+            self.assertEqual([row["name"] for row in results[-1]["staff"]], ["English in Italy"])
+            handler.staff({"region": ["South Europe"]})
+            self.assertEqual([row["name"] for row in results[-1]["staff"]], ["Italian in England"])
+            handler.staff({"based_nation": ["England"]})
+            self.assertEqual([row["name"] for row in results[-1]["staff"]], ["Italian in England"])
+
+    def test_boss_club_details_and_team_endpoint(self):
+        clubs = {
+            "1": {
+                "id": 1, "name": "Liverpool", "short": "Liverpool", "nation": 61, "division": 7,
+                "last_division": 7, "last_position": 2, "status": 1, "cash": 37000000,
+                "stadium": 68, "ownGround": True, "attendance": [50630, 25200, 60000],
+                "training": 18, "reputation": 8500, "plc": False, "rivals": [2],
+                "chairman": 10, "manager": 11, "favourite_staff": [11],
+            },
+            "2": {"id": 2, "name": "Everton", "nation": 61},
+        }
+        stadiums = {"68": {"id": 68, "name": "Anfield", "capacity": 44350, "seating": 44350, "expansion": 50000, "covered": False, "undersoil_heating": True}}
+        finance = {"1": {"club": 1, "balance": 50145314, "start": 35880465, "wageBill": 666517, "topWage": 52450, "wageCeiling": 80131, "instalments": 0, "ticketsSold": 24000}}
+        board = {"1": {"club": 1, "confidence": 5742, "supporters": 5604, "players": 5265, "staff": 5497, "allowance": 18947562.5, "spend": 1000000}}
+        people = {
+            "10": {"id": 10, "first": "David", "second": "Moores"},
+            "11": {"id": 11, "first": "Gerard", "second": "Houllier", "club": 1, "job": "manager", "staff": {"ca": 160, "pa": 170}},
+            "12": {"id": 12, "first": "Michael", "second": "Owen", "club": 1, "job": "player", "value": 25000000, "wage": 50000, "player": {"ca": 175, "pa": 185}},
+        }
+        bundle = {
+            "format": "boss0102-save-bundle",
+            "blocks": {
+                'e:["clubs"]:0': [1, json.dumps(clubs)],
+                'e:["stadiums"]:0': [1, json.dumps(stadiums)],
+                'e:["finance"]:0': [1, json.dumps(finance)],
+                'e:["board"]:0': [1, json.dumps(board)],
+                'e:["people"]:0': [1, json.dumps(people)],
+            },
+        }
+        from cmuniscout.importers import import_save
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "liverpool.boss0102"
+            database = Path(directory) / "liverpool.sqlite"
+            with gzip.open(source, "wt", encoding="utf-8") as stream:
+                json.dump(bundle, stream)
+            import_save(source, database)
+            with connect(database) as db:
+                row = dict(db.execute("SELECT * FROM clubs WHERE name='Liverpool'").fetchone())
+        self.assertEqual(row["stadium_name"], "Anfield")
+        self.assertEqual(row["stadium_capacity"], 44350)
+        self.assertEqual(row["stadium_expansion"], 50000)
+        self.assertEqual(row["avg_attendance"], 50630)
+        self.assertEqual(row["min_attendance"], 25200)
+        self.assertEqual(row["max_attendance"], 60000)
+        self.assertEqual(row["balance"], 50145314)
+        self.assertEqual(row["transfer_budget"], 17947562)
+        self.assertEqual(row["wage_bill"], 666517)
+        self.assertEqual(row["training"], 18)
+        self.assertEqual(row["chairman"], "David Moores")
+        self.assertEqual(row["manager"], "Gerard Houllier")
+        self.assertEqual(row["rivals"], "Everton")
+
 
 if __name__ == "__main__":
     unittest.main()

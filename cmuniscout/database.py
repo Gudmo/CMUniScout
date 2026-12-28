@@ -122,6 +122,11 @@ def initialise(connection: sqlite3.Connection) -> None:
             division TEXT,
             nation_id INTEGER,
             nation TEXT,
+            second_nation TEXT,
+            nation_region TEXT,
+            second_nation_region TEXT,
+            based_nation TEXT,
+            based_region TEXT,
             age INTEGER,
             job TEXT,
             current_ability INTEGER,
@@ -132,6 +137,53 @@ def initialise(connection: sqlite3.Connection) -> None:
             world_reputation INTEGER,
             {personality_sql},
             {','.join(f'"{name}" INTEGER' for name in STAFF_ATTRIBUTE_NAMES)}
+        );
+        CREATE TABLE clubs (
+            id INTEGER PRIMARY KEY,
+            source_id INTEGER,
+            name TEXT NOT NULL,
+            short_name TEXT,
+            nation_id INTEGER,
+            nation TEXT,
+            division_id INTEGER,
+            division TEXT,
+            last_division TEXT,
+            last_position INTEGER,
+            reputation INTEGER,
+            status TEXT,
+            training INTEGER,
+            plc INTEGER,
+            stadium_name TEXT,
+            stadium_capacity INTEGER,
+            stadium_seating INTEGER,
+            stadium_expansion INTEGER,
+            stadium_covered INTEGER,
+            stadium_undersoil_heating INTEGER,
+            own_stadium INTEGER,
+            reserve_stadium TEXT,
+            avg_attendance INTEGER,
+            min_attendance INTEGER,
+            max_attendance INTEGER,
+            cash INTEGER,
+            balance INTEGER,
+            season_start_balance INTEGER,
+            transfer_budget INTEGER,
+            transfer_spend INTEGER,
+            wage_bill INTEGER,
+            top_wage INTEGER,
+            wage_ceiling INTEGER,
+            instalments INTEGER,
+            tickets_sold INTEGER,
+            board_confidence INTEGER,
+            supporters_confidence INTEGER,
+            players_confidence INTEGER,
+            staff_confidence INTEGER,
+            chairman TEXT,
+            manager TEXT,
+            assistant_manager TEXT,
+            rivals TEXT,
+            favourite_staff TEXT,
+            disliked_staff TEXT
         );
         """
     )
@@ -158,13 +210,38 @@ def insert_staff(connection: sqlite3.Connection, rows: list[dict]) -> None:
     from .staff_ratings import job_rating
     from .staff_employment import employment_fields
     rows = [{**row, **employment_fields(row.get("club_id"), row.get("national_job"), row.get("national_team", "")), **job_rating(row)} for row in rows]
-    columns = ["source_id", "name", "club_id", "club", "division", "nation_id", "nation", "age", "job", "current_ability", "potential_ability", "wage", "home_reputation", "current_reputation", "world_reputation", *PERSONALITY_NAMES, *STAFF_ATTRIBUTE_NAMES]
+    columns = ["source_id", "name", "club_id", "club", "division", "nation_id", "nation", "second_nation", "nation_region", "second_nation_region", "based_nation", "based_region", "age", "job", "current_ability", "potential_ability", "wage", "home_reputation", "current_reputation", "world_reputation", *PERSONALITY_NAMES, *STAFF_ATTRIBUTE_NAMES]
     columns += ["job_rating", "job_rating_role", "is_retired", "national_team", "national_job", "is_unemployed", "division_id"]
     placeholders = ",".join("?" for _ in columns)
     names = ",".join(f'"{name}"' for name in columns)
     connection.executemany(
         f"INSERT INTO staff({names}) VALUES ({placeholders})",
         [[row.get(column) for column in columns] for row in rows],
+    )
+
+
+CLUB_COLUMNS = (
+    "source_id", "name", "short_name", "nation_id", "nation",
+    "division_id", "division", "last_division", "last_position",
+    "reputation", "status", "training", "plc",
+    "stadium_name", "stadium_capacity", "stadium_seating", "stadium_expansion",
+    "stadium_covered", "stadium_undersoil_heating", "own_stadium", "reserve_stadium",
+    "avg_attendance", "min_attendance", "max_attendance",
+    "cash", "balance", "season_start_balance", "transfer_budget", "transfer_spend",
+    "wage_bill", "top_wage", "wage_ceiling", "instalments", "tickets_sold",
+    "board_confidence", "supporters_confidence", "players_confidence", "staff_confidence",
+    "chairman", "manager", "assistant_manager", "rivals", "favourite_staff", "disliked_staff",
+)
+
+
+def insert_clubs(connection: sqlite3.Connection, rows: list[dict]) -> None:
+    if not rows:
+        return
+    placeholders = ",".join("?" for _ in CLUB_COLUMNS)
+    names = ",".join(f'"{name}"' for name in CLUB_COLUMNS)
+    connection.executemany(
+        f"INSERT INTO clubs({names}) VALUES ({placeholders})",
+        [[row.get(column) for column in CLUB_COLUMNS] for row in rows],
     )
 
 
@@ -184,6 +261,7 @@ def finish(connection: sqlite3.Connection) -> None:
         CREATE INDEX staff_job_idx ON staff(job);
         CREATE INDEX staff_nation_idx ON staff(nation COLLATE NOCASE);
         CREATE INDEX staff_division_idx ON staff(division COLLATE NOCASE);
+        CREATE INDEX clubs_name_idx ON clubs(name COLLATE NOCASE);
         ANALYZE;
         """
     )
