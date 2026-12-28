@@ -1,3 +1,15 @@
+CMUniScout 1.2.2 - 28 December 2026
+
+Changes since 1.2.1:
+- Improves player and staff text search to match every search word anywhere in
+  name, first/second/common name, or club (e.g. searching "quaresma" now finds
+  "Ricardo Quaresma", "ferguson" finds "Alex Ferguson").
+- Fixes lingering CMUniScout.exe background process after closing the app
+  window by adding a reload-safe heartbeat/close watchdog and daemonizing HTTP
+  handler threads.
+
+---
+
 CMUniScout 1.2.1 - 28 December 2026
 
 Changes since 1.2.0:

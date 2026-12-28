@@ -355,6 +355,38 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(row["manager"], "Gerard Houllier")
         self.assertEqual(row["rivals"], "Everton")
 
+    def test_text_search_matches_surnames_multi_word_and_club_substrings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "search.sqlite"
+            with connect(database) as db:
+                initialise(db)
+                insert_players(db, [
+                    {"name": "Ricardo Quaresma", "first_name": "Ricardo", "second_name": "Quaresma", "club": "Sporting"},
+                    {"name": "Quaresma", "common_name": "Quaresma", "club": "Boavista"},
+                    {"name": "Ronaldinho", "first_name": "Ronaldo", "second_name": "de Assis Moreira", "common_name": "Ronaldinho", "club": "Paris Saint-Germain"},
+                    {"name": "David Beckham", "first_name": "David", "second_name": "Beckham", "club": "Manchester United"},
+                ])
+                insert_staff(db, [
+                    {"name": "Alex Ferguson", "club": "Manchester United", "job": "manager"},
+                    {"name": "Gerard Houllier", "club": "Liverpool", "job": "manager"},
+                ])
+            handler = object.__new__(ScoutHandler)
+            handler.database_path = database
+            results = []
+            handler.send_json = results.append
+            handler.players({"q": ["quaresma"]})
+            self.assertEqual({r["name"] for r in results[-1]["players"]}, {"Ricardo Quaresma", "Quaresma"})
+            handler.players({"q": ["ricardo quaresma"]})
+            self.assertEqual([r["name"] for r in results[-1]["players"]], ["Ricardo Quaresma"])
+            handler.players({"q": ["assis"]})
+            self.assertEqual([r["name"] for r in results[-1]["players"]], ["Ronaldinho"])
+            handler.players({"q": ["united"]})
+            self.assertEqual([r["name"] for r in results[-1]["players"]], ["David Beckham"])
+            handler.staff({"q": ["ferguson"]})
+            self.assertEqual([r["name"] for r in results[-1]["staff"]], ["Alex Ferguson"])
+            handler.staff({"q": ["united"]})
+            self.assertEqual([r["name"] for r in results[-1]["staff"]], ["Alex Ferguson"])
+
 
 if __name__ == "__main__":
     unittest.main()

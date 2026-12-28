@@ -305,6 +305,11 @@ async function openTeam(){
 function setMode(mode){state.mode=mode;state.page=1;document.querySelector('header nav .active')?.classList.remove('active');$(mode==='staff'?'staff-mode':'player-mode')?.classList.add('active');document.querySelectorAll('.player-only').forEach(e=>e.hidden=mode==='staff');document.querySelectorAll('.staff-only').forEach(e=>e.hidden=mode!=='staff');$('q').placeholder=mode==='staff'?'Staff member or club':'Player or club';renderFields();load()}
 async function init(){
  const i=await fetch('/api/meta').then(r=>r.json());
+ if(i.app_window){
+  const beat=()=>fetch('/api/heartbeat',{method:'POST'}).catch(()=>{});
+  beat();setInterval(beat,2000);
+  window.addEventListener('pagehide',()=>{try{navigator.sendBeacon('/api/close')}catch{}});
+ }
  Object.assign(state,{saveLoaded:i.metadata.save_loaded!==false,staffEmploymentReady:i.metadata.staff_employment_ready===true,advancedReady:i.metadata.advanced_search_ready===true,attributes:i.attributes,personality:i.personality,staffAttributes:i.staff_attributes,positions:i.positions,roles:i.roles,roleWeights:i.role_weights,columnCatalog:i.columns||{},sortableColumns:i.sortable_columns||{}});
  restoreColumns();
  $('source').textContent=sourceDescription(i.metadata);

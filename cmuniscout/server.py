@@ -108,8 +108,10 @@ def build_filter(params: dict[str, list[str]]) -> tuple[str, list]:
     clauses, values = [], []
     text = params.get("q", [""])[0].strip()
     if text:
-        clauses.append("(name LIKE ? OR club LIKE ?)")
-        values.extend([f"{text}%", f"{text}%"])
+        for token in text.split():
+            pattern = f"%{token}%"
+            clauses.append("(name LIKE ? OR first_name LIKE ? OR second_name LIKE ? OR common_name LIKE ? OR club LIKE ?)")
+            values.extend([pattern, pattern, pattern, pattern, pattern])
     club = params.get("club", [""])[0].strip()
     if club:
         clauses.append("club = ?")
@@ -197,6 +199,7 @@ class ScoutHandler(BaseHTTPRequestHandler):
     database_path: Path
     static_dir: Path
     cache_directory: Path | None = None
+    app_window_state: dict | None = None
 
     def log_message(self, format, *args):
         return
@@ -239,7 +242,7 @@ class ScoutHandler(BaseHTTPRequestHandler):
                     player_columns = [row[1] for row in db.execute("PRAGMA table_info(players)") if row[1] != "id"]
                     staff_columns = [row[1] for row in db.execute("PRAGMA table_info(staff)") if row[1] != "id"]
                 role_weights = {role: {key.lstrip('!'): value for key, value in weights.items() if key != '_ca'} for role, weights in ROLE_WEIGHTS.items()}
-                return self.send_json({"metadata": metadata, "attributes": ATTRIBUTE_NAMES, "personality": PERSONALITY_NAMES, "positions": POSITION_NAMES, "staff_attributes": STAFF_ATTRIBUTE_NAMES, "staff_jobs": jobs, "staff_rating_roles": list(JOB_WEIGHTS), "contract_types": contract_types, "clubs": clubs, "nations": nations, "divisions": divisions, "regions": sorted(REGION_NAMES.values()), "based_nations": based_nations, "squad_statuses": squad_statuses, "roles": ROLE_LABELS, "role_weights": role_weights, "columns": {"players": player_columns, "staff": ["employer", *staff_columns]}, "sortable_columns": {"players": sorted(SORTABLE), "staff": sorted(STAFF_SORTABLE)}})
+                return self.send_json({"metadata": metadata, "app_window": self.app_window_state is not None, "attributes": ATTRIBUTE_NAMES, "personality": PERSONALITY_NAMES, "positions": POSITION_NAMES, "staff_attributes": STAFF_ATTRIBUTE_NAMES, "staff_jobs": jobs, "staff_rating_roles": list(JOB_WEIGHTS), "contract_types": contract_types, "clubs": clubs, "nations": nations, "divisions": divisions, "regions": sorted(REGION_NAMES.values()), "based_nations": based_nations, "squad_statuses": squad_statuses, "roles": ROLE_LABELS, "role_weights": role_weights, "columns": {"players": player_columns, "staff": ["employer", *staff_columns]}, "sortable_columns": {"players": sorted(SORTABLE), "staff": sorted(STAFF_SORTABLE)}})
             if parsed.path == "/api/players":
                 return self.players(parse_qs(parsed.query))
             if parsed.path == "/api/staff":
@@ -298,6 +301,16 @@ class ScoutHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/api/heartbeat":
+            if self.app_window_state is not None:
+                self.app_window_state["connected"] = True
+                self.app_window_state["last_seen"] = time.monotonic()
+                self.app_window_state["closing_since"] = None
+            return self.send_bytes(b"", "text/plain", HTTPStatus.NO_CONTENT)
+        if parsed.path == "/api/close":
+            if self.app_window_state is not None:
+                self.app_window_state["closing_since"] = time.monotonic()
+            return self.send_bytes(b"", "text/plain", HTTPStatus.NO_CONTENT)
         if parsed.path != "/api/open-save":
             return self.send_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
         try:
@@ -365,7 +378,11 @@ class ScoutHandler(BaseHTTPRequestHandler):
         if region:
             clauses.append("(nation_region = ? OR second_nation_region = ?)"); values.extend([region, region])
         text = params.get("q", [""])[0].strip()
-        if text: clauses.append("(name LIKE ? OR club LIKE ?)"); values.extend([f"{text}%", f"{text}%"])
+        if text:
+            for token in text.split():
+                pattern = f"%{token}%"
+                clauses.append("(name LIKE ? OR club LIKE ?)")
+                values.extend([pattern, pattern])
         if params.get("unemployed", [""])[0] == "1" or params.get("job", [""])[0] == "unemployed":
             clauses.append("is_unemployed = 1")
         numeric = {
@@ -527,13 +544,33 @@ def serve(database: Path | None, host: str, port: int, open_browser: bool = Fals
         _serve(database, host, port, open_browser, **extra)
 
 
+def _start_app_window_watchdog(server: ThreadingHTTPServer, state: dict) -> None:
+    """Shut down the server cleanly once the app window closes or stops heartbeating."""
+    def _monitor() -> None:
+        while not state["stopped"]:
+            time.sleep(0.5)
+            now = time.monotonic()
+            closing = state["closing_since"]
+            if closing is not None and now - closing >= 2.5:
+                server.shutdown()
+                return
+            if state["connected"] and now - state["last_seen"] >= 8.0:
+                server.shutdown()
+                return
+            if not state["connected"] and now - state["started"] >= 30.0:
+                server.shutdown()
+                return
+    threading.Thread(target=_monitor, daemon=True).start()
+
+
 def _serve(database: Path, host: str, port: int, open_browser: bool, cache_directory: Path | None = None, app_window: bool = False) -> None:
     ensure_regen_columns(database)
     refresh_position_labels(database)
     refresh_staff_ratings(database)
     refresh_division_names(database)
     static_dir = _static_dir()
-    handler = type("ConfiguredScoutHandler", (ScoutHandler,), {"database_path": database.resolve(), "static_dir": static_dir, "cache_directory": cache_directory})
+    app_state = {"started": time.monotonic(), "connected": False, "last_seen": 0.0, "closing_since": None, "stopped": False} if app_window else None
+    handler = type("ConfiguredScoutHandler", (ScoutHandler,), {"database_path": database.resolve(), "static_dir": static_dir, "cache_directory": cache_directory, "app_window_state": app_state})
     try:
         server = ThreadingHTTPServer((host, port), handler)
     except OSError:
@@ -541,6 +578,7 @@ def _serve(database: Path, host: str, port: int, open_browser: bool, cache_direc
             server = ThreadingHTTPServer((host, 0), handler)
         else:
             raise
+    server.daemon_threads = True
     url = f"http://{host}:{server.server_port}"
     if sys.stdout is not None:
         print(f"CMUniScout: {url}", flush=True)
@@ -550,6 +588,7 @@ def _serve(database: Path, host: str, port: int, open_browser: bool, cache_direc
     profile_dir: Path | None = None
     if app_window:
         _, profile_dir = _launch_app_window(url, server)
+        _start_app_window_watchdog(server, app_state)
     elif open_browser:
         _open_private_browser(url)
     try:
@@ -558,6 +597,8 @@ def _serve(database: Path, host: str, port: int, open_browser: bool, cache_direc
     except KeyboardInterrupt:
         server.shutdown()
     finally:
+        if app_state is not None:
+            app_state["stopped"] = True
         server.server_close()
         if profile_dir is not None:
             shutil.rmtree(profile_dir, ignore_errors=True)
